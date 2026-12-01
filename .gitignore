@@ -5,3 +5,7 @@ __pycache__/
 *.py[cod]
 
 .env
+
+# Backups locales de SQL Server (archivos binarios pesados)
+oltp_dw/
+*.bak

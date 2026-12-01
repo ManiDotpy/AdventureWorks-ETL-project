@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import urllib
 from sqlalchemy import create_engine
 
@@ -7,17 +9,34 @@ from ETL.transform import transform_data
 from ETL.load import load_datamarts
 
 
-def get_sqlserver_engine(server: str, database: str):
+def load_env_file(env_path: Path = Path(".env")) -> None:
+    """
+    Carga variables clave=valor desde un archivo .env local sin requerir
+    dependencias externas, para que cada integrante configure su SQL Server
+    sin generar conflictos en Git.
+    """
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def get_sqlserver_engine(server: str, database: str, driver: str = "ODBC Driver 17 for SQL Server"):
     """
     Construye y retorna un motor de conexión SQLAlchemy para SQL Server
     utilizando autenticación de Windows (Trusted_Connection=yes).
     """
     # Codificamos los parámetros ODBC en formato URL seguro para SQLAlchemy
     params = urllib.parse.quote_plus(
-        f"DRIVER={{ODBC Driver 17 for SQL Server}};"
+        f"DRIVER={{{driver}}};"
         f"SERVER={server};"
         f"DATABASE={database};"
         f"Trusted_Connection=yes;"
+        f"TrustServerCertificate=yes;"
     )
 
     # fast_executemany=True acelera drásticamente las inserciones masivas en SQL Server
@@ -29,14 +48,18 @@ def run_etl():
     Orquesta la ejecución secuencial del pipeline completo:
     Extracción (OLTP) -> Transformación (Pandas) -> Carga (Datamarts).
     """
-    # Parámetros de conexión (ajustar según el nombre de instancia de cada integrante)
-    SERVER = "localhost"
-    OLTP_DB = "AdventureWorks2022"        # Base de datos operacional origen
-    DW_DB = "AdventureWorks_Datamarts"    # Base de datos destino para los 2 datamarts
+    # Cargamos configuración local desde .env (si existe)
+    load_env_file()
+
+    # Parámetros de conexión (cada integrante los ajusta en su .env local)
+    SERVER = os.getenv("SQL_SERVER", r"localhost\SQLEXPRESS")
+    OLTP_DB = os.getenv("OLTP_DB", "AdventureWorks2025")
+    DW_DB = os.getenv("DW_DB", "AdventureWorks_Datamarts")
+    ODBC_DRIVER = os.getenv("ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
 
     # 1. Inicializar conexiones a origen y destino
-    oltp_engine = get_sqlserver_engine(SERVER, OLTP_DB)
-    dw_engine = get_sqlserver_engine(SERVER, DW_DB)
+    oltp_engine = get_sqlserver_engine(SERVER, OLTP_DB, ODBC_DRIVER)
+    dw_engine = get_sqlserver_engine(SERVER, DW_DB, ODBC_DRIVER)
 
     # 2. Ejecutar las 3 fases del ETL en cadena
     raw_data = extract_oltp_tables(oltp_engine)     # Fase E: Extraer datos crudos
