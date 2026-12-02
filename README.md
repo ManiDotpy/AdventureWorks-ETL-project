@@ -144,7 +144,6 @@ Cada integrante trabaja con su propia instancia local de SQL Server. Las bases d
 ### 1. Prerrequisitos
 * **SQL Server 2025** (Express o Developer) instalado y corriendo localmente.
 * **SQL Server Management Studio (SSMS)**.
-* **ODBC Driver 17 for SQL Server** instalado en Windows.
 * **Python 3.11+** con entorno virtual configurado:
 
 ```powershell
@@ -165,7 +164,7 @@ pip install -r requirements.txt
 Copia `.env.example` como `.env` en la raíz del proyecto (este archivo está ignorado por Git para no generar conflictos entre compañeros) y coloca el nombre de tu servidor:
 
 ```env
-SQL_SERVER=localhost\SQLEXPRESS
+SQL_SERVER=localhost\SQLEXPRESS (quiten el \SQLEXPRESS si no tienen esa version de motor sql y dejen el localhost solo)
 OLTP_DB=AdventureWorks2025
 DW_DB=AdventureWorks_Datamarts
 ODBC_DRIVER=ODBC Driver 17 for SQL Server
@@ -189,7 +188,7 @@ Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFO
 `=== Pipeline ETL (...) finalizado con éxito. ===`
 
 ### 5. Verificar los datos manualmente en SSMS
-1. Abre [`sql/validate_datamarts.sql`](sql/validate_datamarts.sql) en **SSMS** y ejecútalo (`F5`).
+1. Abre [`sql/validate_datamarts.sql`](sql/validate_datamarts.sql) en **SSMS** y ejecútalo.
 2. El script devuelve 5 bloques de resultados para comprobar todo lo solicitado:
    * **Consulta 1 (Conteo de filas e integridad):** valida que las 13 tablas estén pobladas con los conteos exactos.
    * **Consulta 2 (Ventas a través del tiempo):** total de ventas y unidades por **año, semestre, trimestre y mes** en ambos canales.
