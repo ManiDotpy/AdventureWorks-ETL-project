@@ -1,9 +1,10 @@
+import argparse
 import os
 from pathlib import Path
 import urllib
 from sqlalchemy import create_engine
 
-# Importamos las funciones desde el paquete ETL (reconocido gracias a ETL/__init__.py)
+# ETL
 from ETL.extract import extract_oltp_tables
 from ETL.transform import transform_data
 from ETL.load import load_datamarts
@@ -11,8 +12,8 @@ from ETL.load import load_datamarts
 
 def load_env_file(env_path: Path = Path(".env")) -> None:
     """
-    Carga variables clave=valor desde un archivo .env local sin requerir
-    dependencias externas, para que cada integrante configure su SQL Server
+    Carga desde un archivo .env local sin requerir
+    dependencias externas, para que cada integrante configure su sql server
     sin generar conflictos en Git.
     """
     if not env_path.exists():
@@ -25,7 +26,9 @@ def load_env_file(env_path: Path = Path(".env")) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def get_sqlserver_engine(server: str, database: str, driver: str = "ODBC Driver 17 for SQL Server"):
+def get_sqlserver_engine(
+    server: str, database: str, driver: str = "ODBC Driver 17 for SQL Server"
+):
     """
     Construye y retorna un motor de conexión SQLAlchemy para SQL Server
     utilizando autenticación de Windows (Trusted_Connection=yes).
@@ -40,10 +43,33 @@ def get_sqlserver_engine(server: str, database: str, driver: str = "ODBC Driver 
     )
 
     # fast_executemany=True acelera drásticamente las inserciones masivas en SQL Server
-    return create_engine(f"mssql+pyodbc:///?odbc_connect={params}", fast_executemany=True)
+    return create_engine(
+        f"mssql+pyodbc:///?odbc_connect={params}", fast_executemany=True
+    )
 
 
-def run_etl():
+def parse_args() -> argparse.Namespace:
+    """Permite ejecutar ambos datamarts juntos o uno específico desde la terminal."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Pipeline ETL de AdventureWorks OLTP hacia los datamarts "
+            "Internet Sales y Reseller Sales en SQL Server."
+        )
+    )
+    parser.add_argument(
+        "--datamart",
+        choices=["all", "internet", "reseller"],
+        default="all",
+        help=(
+            "Selecciona qué datamart ejecutar: "
+            "'all' (ambos, por defecto), 'internet' (solo Internet Sales) "
+            "o 'reseller' (solo Reseller Sales)."
+        ),
+    )
+    return parser.parse_args()
+
+
+def run_etl(datamart: str = "all"):
     """
     Orquesta la ejecución secuencial del pipeline completo:
     Extracción (OLTP) -> Transformación (Pandas) -> Carga (Datamarts).
@@ -57,18 +83,22 @@ def run_etl():
     DW_DB = os.getenv("DW_DB", "AdventureWorks_Datamarts")
     ODBC_DRIVER = os.getenv("ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
 
+    print(f"=== Iniciando pipeline ETL | Modo: {datamart} ===")
+    print(f"Origen: {SERVER} / {OLTP_DB} -> Destino: {SERVER} / {DW_DB}")
+
     # 1. Inicializar conexiones a origen y destino
     oltp_engine = get_sqlserver_engine(SERVER, OLTP_DB, ODBC_DRIVER)
     dw_engine = get_sqlserver_engine(SERVER, DW_DB, ODBC_DRIVER)
 
     # 2. Ejecutar las 3 fases del ETL en cadena
-    raw_data = extract_oltp_tables(oltp_engine)     # Fase E: Extraer datos crudos
-    clean_data = transform_data(raw_data)           # Fase T: Limpiar y modelar
-    load_datamarts(dw_engine, clean_data)           # Fase L: Cargar en SQL destino
+    raw_data = extract_oltp_tables(oltp_engine, datamart=datamart)
+    clean_data = transform_data(raw_data, datamart=datamart)
+    load_datamarts(dw_engine, clean_data, datamart=datamart)
 
-    print("Pipeline ETL finalizado con éxito.")
+    print(f"=== Pipeline ETL ({datamart}) finalizado con éxito. ===")
 
 
 # Punto de entrada estándar: garantiza que run_etl() solo se ejecute al correr main.py directamente
 if __name__ == "__main__":
-    run_etl()
+    args = parse_args()
+    run_etl(datamart=args.datamart)

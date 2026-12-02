@@ -2,36 +2,128 @@ import pandas as pd
 from sqlalchemy.engine import Engine
 
 
-def extract_oltp_tables(oltp_engine: Engine) -> dict[str, pd.DataFrame]:
+def extract_oltp_tables(
+    oltp_engine: Engine, datamart: str = "all"
+) -> dict[str, pd.DataFrame]:
     """
     Extrae las tablas necesarias desde la base de datos operacional (AdventureWorks OLTP)
     y las almacena en memoria como DataFrames de Pandas dentro de un diccionario.
 
     Parámetros:
         oltp_engine (Engine): Conexión activa de SQLAlchemy hacia la BD operacional.
+        datamart (str): Datamart a extraer: 'all' (ambos), 'internet' o 'reseller'.
 
     Retorna:
         dict[str, pd.DataFrame]: Diccionario donde cada clave es un alias de la tabla
                                  y su valor es el DataFrame con los datos extraídos.
     """
-    # Diccionario con las consultas SQL hacia los esquemas operacionales (Sales, Production, etc.)
-    # Aquí se deben agregar las demás tablas necesarias para completar las dimensiones
-    queries = {
-        "sales_header": "SELECT * FROM Sales.SalesOrderHeader",          # Encabezados de pedidos
-        "sales_detail": "SELECT * FROM Sales.SalesOrderDetail",          # Detalle por línea de producto
-        "products": "SELECT * FROM Production.Product",                  # Catálogo de productos
-        "subcategories": "SELECT * FROM Production.ProductSubcategory",  # Subcategorías de productos
-        "categories": "SELECT * FROM Production.ProductCategory",        # Categorías principales
-        "customers": "SELECT * FROM Sales.Customer",                     # Clientes registrados
-        "territories": "SELECT * FROM Sales.SalesTerritory",             # Territorios de venta
+    if datamart not in ("all", "internet", "reseller"):
+        raise ValueError(f"Datamart inválido: {datamart}. Usa 'all', 'internet' o 'reseller'.")
+
+    # Filtro opcional por canal de venta según el datamart solicitado
+    header_filter = ""
+    detail_join_filter = ""
+    if datamart == "internet":
+        header_filter = " WHERE OnlineOrderFlag = 1"
+        detail_join_filter = (
+            " INNER JOIN Sales.SalesOrderHeader h ON d.SalesOrderID = h.SalesOrderID"
+            " WHERE h.OnlineOrderFlag = 1"
+        )
+    elif datamart == "reseller":
+        header_filter = " WHERE OnlineOrderFlag = 0"
+        detail_join_filter = (
+            " INNER JOIN Sales.SalesOrderHeader h ON d.SalesOrderID = h.SalesOrderID"
+            " WHERE h.OnlineOrderFlag = 0"
+        )
+
+    # Consultas compartidas (dimensiones conformadas + pedidos)
+    # Se seleccionan columnas explícitas para evitar tipos CLR no soportados por ODBC
+    # (como geography en Person.Address o hierarchyid en HumanResources.Employee)
+    queries: dict[str, str] = {
+        "sales_header": (
+            "SELECT SalesOrderID, RevisionNumber, OrderDate, DueDate, ShipDate, "
+            "OnlineOrderFlag, SalesOrderNumber, CustomerID, SalesPersonID, TerritoryID, "
+            "BillToAddressID, ShipToAddressID, CurrencyRateID, SubTotal, TaxAmt, Freight "
+            f"FROM Sales.SalesOrderHeader{header_filter}"
+        ),
+        "sales_detail": (
+            "SELECT d.SalesOrderID, d.SalesOrderDetailID, d.OrderQty, d.ProductID, "
+            "d.SpecialOfferID, d.UnitPrice, d.UnitPriceDiscount, d.LineTotal "
+            f"FROM Sales.SalesOrderDetail d{detail_join_filter}"
+        ),
+        "products": (
+            "SELECT ProductID, Name, ProductNumber, FinishedGoodsFlag, Color, "
+            "SafetyStockLevel, ReorderPoint, StandardCost, ListPrice, Size, [Weight], "
+            "DaysToManufacture, ProductLine, Class, Style, ProductSubcategoryID, "
+            "ProductModelID, SellStartDate, SellEndDate "
+            "FROM Production.Product"
+        ),
+        "product_models": "SELECT ProductModelID, Name FROM Production.ProductModel",
+        "subcategories": (
+            "SELECT ProductSubcategoryID, ProductCategoryID, Name "
+            "FROM Production.ProductSubcategory"
+        ),
+        "categories": "SELECT ProductCategoryID, Name FROM Production.ProductCategory",
+        "territories": (
+            "SELECT TerritoryID, Name, CountryRegionCode, [Group] "
+            "FROM Sales.SalesTerritory"
+        ),
+        "special_offers": (
+            "SELECT SpecialOfferID, Description, DiscountPct, Type, Category, "
+            "StartDate, EndDate, MinQty, MaxQty "
+            "FROM Sales.SpecialOffer"
+        ),
+        "currencies": "SELECT CurrencyCode, Name FROM Sales.Currency",
+        "currency_rates": (
+            "SELECT CurrencyRateID, CurrencyRateDate, FromCurrencyCode, ToCurrencyCode, "
+            "AverageRate, EndOfDayRate "
+            "FROM Sales.CurrencyRate"
+        ),
+        "customers": (
+            "SELECT CustomerID, PersonID, StoreID, TerritoryID, AccountNumber "
+            "FROM Sales.Customer"
+        ),
+        "addresses": (
+            "SELECT AddressID, AddressLine1, City, StateProvinceID, PostalCode "
+            "FROM Person.Address"
+        ),
+        "business_entity_addresses": (
+            "SELECT BusinessEntityID, AddressID, AddressTypeID "
+            "FROM Person.BusinessEntityAddress"
+        ),
+        "state_provinces": (
+            "SELECT StateProvinceID, StateProvinceCode, CountryRegionCode, Name, TerritoryID "
+            "FROM Person.StateProvince"
+        ),
+        "country_regions": "SELECT CountryRegionCode, Name FROM Person.CountryRegion",
+        "persons": (
+            "SELECT BusinessEntityID, PersonType, Title, FirstName, MiddleName, LastName "
+            "FROM Person.Person"
+        ),
+        "email_addresses": (
+            "SELECT BusinessEntityID, EmailAddress FROM Person.EmailAddress"
+        ),
     }
 
-    # Diccionario vacío donde guardaremos cada tabla extraída en memoria
-    extracted_data = {}
+    # Tablas exclusivas del datamart de Revendedores (Sucursales y Empleados)
+    if datamart in ("all", "reseller"):
+        queries["stores"] = (
+            "SELECT BusinessEntityID, Name, SalesPersonID, "
+            "CAST(Demographics AS NVARCHAR(MAX)) AS Demographics "
+            "FROM Sales.Store"
+        )
+        queries["employees"] = (
+            "SELECT BusinessEntityID, NationalIDNumber, JobTitle, BirthDate, "
+            "MaritalStatus, Gender, HireDate, SalariedFlag, CurrentFlag "
+            "FROM HumanResources.Employee"
+        )
+        queries["sales_persons"] = (
+            "SELECT BusinessEntityID, TerritoryID FROM Sales.SalesPerson"
+        )
 
-    # Iteramos sobre cada consulta, la ejecutamos en SQL Server y guardamos el resultado
+    extracted_data: dict[str, pd.DataFrame] = {}
+
     for table_name, query in queries.items():
-        # pd.read_sql ejecuta el SELECT y convierte directamente la respuesta en un DataFrame
         extracted_data[table_name] = pd.read_sql(query, oltp_engine)
         print(f"[EXTRACT] {table_name}: {len(extracted_data[table_name])} filas extraídas.")
 

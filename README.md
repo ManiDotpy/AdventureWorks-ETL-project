@@ -24,15 +24,19 @@ Facultad de Ingeniería — Escuela de Ingeniería de Sistemas y Computación
 ```text
 AdventureWorks-ETL-project/
 ├── ETL/
-│   ├── __init__.py      # Inicializador del paquete ETL
-│   ├── extract.py       # Extracción de tablas desde AdventureWorks OLTP
-│   ├── transform.py     # Limpieza, reglas de negocio y construcción dimensional
-│   └── load.py          # Carga de dimensiones y tablas de hechos en SQL Server
-├── .gitignore           # Exclusión de .venv, caché y archivos locales
-├── LICENSE              # Licencia del proyecto
-├── main.py              # Orquestador principal del pipeline ETL
-├── README.md            # Documentación del proyecto
-└── requirements.txt     # Dependencias de Python del proyecto
+│   ├── __init__.py          # Inicializador del paquete ETL
+│   ├── extract.py           # Extracción de tablas desde AdventureWorks OLTP
+│   ├── transform.py         # Limpieza, reglas de negocio y construcción dimensional
+│   └── load.py              # Carga de dimensiones y tablas de hechos en SQL Server
+├── sql/
+│   ├── create_datamarts.sql   # Script DDL (11 dimensiones + 2 hechos con PK y FK)
+│   └── validate_datamarts.sql # Consultas SQL de validación y análisis
+├── .env.example             # Plantilla de configuración local para cada integrante
+├── .gitignore               # Exclusión de .venv, .env, backups (.bak) y caché
+├── LICENSE                  # Licencia del proyecto
+├── main.py                  # Orquestador principal del pipeline ETL (--datamart)
+├── README.md                # Documentación del proyecto
+└── requirements.txt         # Dependencias de Python del proyecto
 ```
 
 ---
@@ -42,7 +46,7 @@ AdventureWorks-ETL-project/
 * **Granularidad:** Línea de pedido asociada a un producto específico (`SalesOrderNumber` + `SalesOrderLineNumber`).
 * **Tablas de Hechos:**
   * `FactInternetSales`: Ventas directas a clientes finales (`OnlineOrderFlag = 1`).
-  * `FactResellerSales`: Ventas indirectas a revendedores (`OnlineOrderFlag = 0`).
+  * `FactResellerSales`: Ventas indirectas a revendedores / sucursales (`OnlineOrderFlag = 0`).
 * **Dimensiones Compartidas (Conformadas):** `DimDate`, `DimProduct`, `DimPromotion`, `DimCurrency`, `DimSalesTerritory`.
 * **Dimensiones Específicas:** `DimCustomer` (*Internet Sales*), `DimReseller` y `DimEmployee` (*Reseller Sales*).
 * **Jerarquías Normalizadas (Copo de Nieve):** `DimProductSubcategory`, `DimProductCategory` y `DimGeography`.
@@ -51,43 +55,159 @@ AdventureWorks-ETL-project/
 
 ## Configuración de Conexión y Ejecución
 
-1. Abre `main.py` y ajusta el nombre de tu servidor local y bases de datos si es necesario:
+1. Ejecuta [`sql/create_datamarts.sql`](sql/create_datamarts.sql) una vez en **SQL Server Management Studio (SSMS)** para crear la base de datos destino `AdventureWorks_Datamarts` con las 11 dimensiones, 2 tablas de hechos y todas sus restricciones `PK`/`FK`.
 
-```python
-SERVER = "localhost"
-OLTP_DB = "AdventureWorks2022"
-DW_DB = "AdventureWorks_Datamarts"
+2. Copia `.env.example` como `.env` en la raíz del proyecto y ajusta los valores de tu instancia local:
+
+```env
+SQL_SERVER=localhost\SQLEXPRESS
+OLTP_DB=AdventureWorks2025
+DW_DB=AdventureWorks_Datamarts
+ODBC_DRIVER=ODBC Driver 17 for SQL Server
 ```
 
-2. Con el entorno virtual `.venv` activado, ejecuta el pipeline completo desde la raíz del proyecto:
+3. Con el entorno virtual `.venv` activado, ejecuta el pipeline desde la raíz del proyecto (puedes correr ambos datamarts juntos o uno específico):
 
 ```bash
+# Ejecutar ambos datamarts (Internet Sales + Reseller Sales)
 python main.py
+
+# Ejecutar únicamente el datamart de Ventas por Internet
+python main.py --datamart internet
+
+# Ejecutar únicamente el datamart de Ventas por Revendedores (Sucursales)
+python main.py --datamart reseller
 ```
+
+4. Opcionalmente, ejecuta [`sql/validate_datamarts.sql`](sql/validate_datamarts.sql) en SSMS para comprobar conteos de filas, ventas por tiempo (año, semestre, trimestre, mes), ventas por sucursal (país, ciudad, sucursal) y detalle de ventas cruzado con las dimensiones.
 
 ---
 
-## Lista de Tareas Pendientes (Entregable Ítem 4 — 18 de Noviembre)
+## Lista de Tareas (Entregable Ítem 4 — 18 de Noviembre)
 
 ### 1. Base de Datos Destino (SQL Server)
-- [ ] Crear la base de datos destino vacía en SQL Server (`AdventureWorks_Datamarts`).
-- [ ] Crear el script DDL (`.sql`) con las tablas de las 11 dimensiones y 2 tablas de hechos, definiendo llaves primarias (`PK`) y llaves foráneas (`FK`).
+- [x] Crear la base de datos destino vacía en SQL Server (`AdventureWorks_Datamarts`).
+- [x] Crear el script DDL (`.sql`) con las tablas de las 11 dimensiones y 2 tablas de hechos, definiendo llaves primarias (`PK`) y llaves foráneas (`FK`).
 
 ### 2. Extracción (`ETL/extract.py`)
-- [ ] Agregar las consultas SQL faltantes para clientes y empleados (`Person.Person`, `HumanResources.Employee`, `Sales.SalesPerson`).
-- [ ] Agregar las consultas SQL para revendedores (`Sales.Store`).
-- [ ] Agregar las consultas SQL para geografía (`Person.Address`, `Person.BusinessEntityAddress`, `Person.StateProvince`, `Person.CountryRegion`).
-- [ ] Agregar las consultas SQL para promociones y monedas (`Sales.SpecialOffer`, `Sales.Currency`, `Sales.CurrencyRate`).
+- [x] Agregar las consultas SQL faltantes para clientes y empleados (`Person.Person`, `HumanResources.Employee`, `Sales.SalesPerson`).
+- [x] Agregar las consultas SQL para revendedores (`Sales.Store`).
+- [x] Agregar las consultas SQL para geografía (`Person.Address`, `Person.BusinessEntityAddress`, `Person.StateProvince`, `Person.CountryRegion`).
+- [x] Agregar las consultas SQL para promociones y monedas (`Sales.SpecialOffer`, `Sales.Currency`, `Sales.CurrencyRate`).
 
 ### 3. Transformación (`ETL/transform.py`)
-- [ ] Construir las dimensiones compartidas: `DimDate`, `DimProduct`, `DimPromotion`, `DimCurrency` y `DimSalesTerritory`.
-- [ ] Construir las dimensiones específicas: `DimCustomer`, `DimReseller` y `DimEmployee`.
-- [ ] Construir las dimensiones normalizadas de jerarquía (Copo de Nieve): `DimProductSubcategory`, `DimProductCategory` y `DimGeography`.
-- [ ] Realizar el cruce de llaves subrogadas (*lookups* con `pd.merge`) entre dimensiones y hechos.
-- [ ] Calcular y validar las 10 medidas (`OrderQuantity`, `UnitPrice`, `ExtendedAmount`, `DiscountAmount`, `ProductStandardCost`, `TotalProductCost`, `SalesAmount`, `TaxAmt`, `Freight`, `UnitPriceDiscountPct`) manteniendo la granularidad por línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`).
+- [x] Construir las dimensiones compartidas: `DimDate`, `DimProduct`, `DimPromotion`, `DimCurrency` y `DimSalesTerritory`.
+- [x] Construir las dimensiones específicas: `DimCustomer`, `DimReseller` y `DimEmployee`.
+- [x] Construir las dimensiones normalizadas de jerarquía (Copo de Nieve): `DimProductSubcategory`, `DimProductCategory` y `DimGeography`.
+- [x] Realizar el cruce de llaves subrogadas (*lookups* con `pd.merge`) entre dimensiones y hechos.
+- [x] Calcular y validar las 10 medidas (`OrderQuantity`, `UnitPrice`, `ExtendedAmount`, `DiscountAmount`, `ProductStandardCost`, `TotalProductCost`, `SalesAmount`, `TaxAmt`, `Freight`, `UnitPriceDiscountPct`) manteniendo la granularidad por línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`).
 
 ### 4. Carga (`ETL/load.py`)
-- [ ] Definir el orden estricto de inserción en `load_order` (dimensiones independientes → jerarquías → hechos).
-- [ ] Cambiar `if_exists="replace"` a `if_exists="append"` una vez creadas las tablas con restricciones PK / FK en SQL Server.
-- [ ] Validar integridad referencial y conteo de filas cargadas en ambos datamarts.
+- [x] Definir el orden estricto de inserción en `load_order` (dimensiones independientes → jerarquías → hechos).
+- [x] Cambiar `if_exists="replace"` a `if_exists="append"` una vez creadas las tablas con restricciones PK / FK en SQL Server.
+- [x] Validar integridad referencial y conteo de filas cargadas en ambos datamarts.
+
+---
+
+## Cómo Funciona el Pipeline de ETL
+
+El proyecto implementa **una sola herramienta ETL modular** (`main.py`) que construye un **esquema constelación de hechos** con **2 datamarts** (*Internet Sales* y *Reseller Sales*) que comparten 8 dimensiones conformadas y se separan por la columna `OnlineOrderFlag` del OLTP.
+
+### Arquitectura por fases
+
+1. **Extracción (`ETL/extract.py`)**
+   * Lee únicamente las columnas necesarias desde `AdventureWorks2025` (evitando tipos especiales de SQL Server no soportados por ODBC como `geography` en `Person.Address` o `hierarchyid` en `HumanResources.Employee`).
+   * Si se ejecuta `--datamart internet` o `--datamart reseller`, filtra `SalesOrderHeader` y `SalesOrderDetail` directamente en SQL y omite las tablas exclusivas del otro datamart.
+
+2. **Transformación (`ETL/transform.py`)**
+   * `build_shared_dimensions`: genera las **8 dimensiones conformadas** compartidas por ambos datamarts:
+     * `DimDate`: calendario completo con `DateKey` (`YYYYMMDD`), año, semestre, trimestre y mes (en inglés y español) para análisis temporal.
+     * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía normalizada (Copo de Nieve) del catálogo de productos.
+     * `DimGeography` → `DimSalesTerritory`: jerarquía geográfica con país, estado/provincia, ciudad y código postal.
+     * `DimPromotion` y `DimCurrency`.
+   * `build_internet_sales_datamart`: filtra `OnlineOrderFlag = 1`, construye **`DimCustomer`** (enlazado a `DimGeography`) y **`FactInternetSales`**.
+   * `build_reseller_sales_datamart`: filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (las 701 tiendas/sucursales con su ubicación geográfica y atributos extraídos del XML `Demographics`), **`DimEmployee`** y **`FactResellerSales`**.
+   * **Granularidad y medidas:** cada fila en ambas tablas de hechos representa una línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`) con sus llaves subrogadas y las **10 medidas**:
+     * `OrderQuantity`, `UnitPrice`, `ExtendedAmount` (`OrderQuantity × UnitPrice`), `UnitPriceDiscountPct`, `DiscountAmount` (`ExtendedAmount × UnitPriceDiscountPct`), `ProductStandardCost`, `TotalProductCost` (`OrderQuantity × ProductStandardCost`), `SalesAmount` (`LineTotal`), `TaxAmt` y `Freight` (estos dos últimos prorrateados proporcionalmente según `SalesAmount / SubTotal` para evitar multiplicar el impuesto o el flete por la cantidad de líneas de la orden).
+
+3. **Carga (`ETL/load.py`)**
+   * Inserta todas las tablas con `if_exists="append"` respetando el orden estricto de llaves foráneas (`LOAD_ORDER`: dimensiones independientes → jerarquías Copo de Nieve → tablas de hechos), conservando intactas todas las `PK` y `FK` en SQL Server.
+   * En modo **`all`**, limpia primero las 13 tablas en orden inverso de `FK` y recarga todo desde cero.
+   * En modo **`internet`** o **`reseller`**, limpia y recarga únicamente las tablas exclusivas de ese datamart e inserta solo llaves faltantes en las dimensiones compartidas, sin borrar ni afectar el otro datamart.
+
+---
+
+## Guía de Uso y Verificación Manual (Para Todo el Equipo)
+
+Cada integrante trabaja con su propia instancia local de SQL Server. Las bases de datos y archivos `.bak` **no** se suben a GitHub; el repositorio comparte el código Python y los scripts `.sql`.
+
+### 1. Prerrequisitos
+* **SQL Server 2025** (Express o Developer) instalado y corriendo localmente.
+* **SQL Server Management Studio (SSMS)**.
+* **ODBC Driver 17 for SQL Server** instalado en Windows.
+* **Python 3.11+** con entorno virtual configurado:
+
+```powershell
+# Crear y activar el entorno virtual (Windows PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Instalar dependencias
+pip install -r requirements.txt
+```
+
+### 2. Preparar SQL Server (una sola vez por equipo)
+1. Abre **SSMS** y conéctate a tu instancia local (por ejemplo `localhost\SQLEXPRESS`, marcando **Trust server certificate**).
+2. Restaura el backup **`AdventureWorks2025.bak`** (clic derecho en *Databases → Restore Database → Device*). Opcionalmente restaura también **`AdventureWorksDW2025.bak`** si deseas comparar tus totales contra el Data Warehouse oficial.
+3. Abre [`sql/create_datamarts.sql`](sql/create_datamarts.sql) en SSMS y ejecútalo (`F5`). Esto crea la base de datos **`AdventureWorks_Datamarts`** y las 13 tablas con todas sus `PK` y `FK`.
+
+### 3. Configurar tu `.env` local
+Copia `.env.example` como `.env` en la raíz del proyecto (este archivo está ignorado por Git para no generar conflictos entre compañeros) y coloca el nombre de tu servidor:
+
+```env
+SQL_SERVER=localhost\SQLEXPRESS
+OLTP_DB=AdventureWorks2025
+DW_DB=AdventureWorks_Datamarts
+ODBC_DRIVER=ODBC Driver 17 for SQL Server
+```
+
+### 4. Probar el ETL manualmente desde la terminal
+Con `.venv` activado en la raíz del proyecto, prueba los 3 modos de ejecución:
+
+```powershell
+# 1. Recarga completa de ambos datamarts (Internet Sales + Reseller Sales)
+python main.py
+
+# 2. Recarga solo del datamart de Ventas por Internet (sin tocar Reseller Sales)
+python main.py --datamart internet
+
+# 3. Recarga solo del datamart de Ventas por Revendedores (sin tocar Internet Sales)
+python main.py --datamart reseller
+```
+
+Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFORM]` y `[LOAD]` con el conteo de filas por tabla y el mensaje:  
+`=== Pipeline ETL (...) finalizado con éxito. ===`
+
+### 5. Verificar los datos manualmente en SSMS
+1. Abre [`sql/validate_datamarts.sql`](sql/validate_datamarts.sql) en **SSMS** y ejecútalo (`F5`).
+2. El script devuelve 5 bloques de resultados para comprobar todo lo solicitado:
+   * **Consulta 1 (Conteo de filas e integridad):** valida que las 13 tablas estén pobladas con los conteos exactos.
+   * **Consulta 2 (Ventas a través del tiempo):** total de ventas y unidades por **año, semestre, trimestre y mes** en ambos canales.
+   * **Consulta 3 (Ventas a través de sucursales):** total de pedidos, unidades y ventas por **país, ciudad y sucursal específica** (`DimReseller` + `DimGeography`).
+   * **Consultas 4 y 5 (Detalle de venta con dimensiones):** muestran el detalle línea por línea cruzando **fecha, sucursal/cliente, geografía y producto (categoría y subcategoría)** junto con las medidas.
+
+#### Valores de referencia esperados tras la carga
+
+| Tabla | Filas esperadas | Validación de negocio |
+| :--- | ---: | :--- |
+| `DimDate` | 1,461 | 4 años completos (`2022`–`2025`) |
+| `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / 10 | Dimensiones conformadas |
+| `DimProductCategory` / `DimProductSubcategory` / `DimProduct` | 4 / 37 / 504 | Jerarquía Copo de Nieve completa |
+| `DimGeography` | 683 | Ubicaciones únicas (país, estado, ciudad) |
+| `DimCustomer` | 18,484 | Clientes de Internet Sales |
+| `DimReseller` / `DimEmployee` | 701 / 290 | Sucursales y vendedores de Reseller Sales |
+| `FactInternetSales` | **60,398** | Total `SalesAmount`: **$29,358,677.22** |
+| `FactResellerSales` | **60,919** | Total `SalesAmount`: **$80,487,704.20** |
+| **Total líneas de pedido (`SalesOrderDetail`)** | **121,317** | **100% de las líneas del OLTP migradas sin pérdidas** |
+
 
