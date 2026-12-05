@@ -27,18 +27,28 @@ def load_env_file(env_path: Path = Path(".env")) -> None:
 
 
 def get_sqlserver_engine(
-    server: str, database: str, driver: str = "ODBC Driver 17 for SQL Server"
+    server: str,
+    database: str,
+    driver: str = "ODBC Driver 17 for SQL Server",
+    user: str | None = None,
+    password: str | None = None,
 ):
     """
-    Construye y retorna un motor de conexión SQLAlchemy para SQL Server
-    utilizando autenticación de Windows (Trusted_Connection=yes).
+    Construye y retorna un motor de conexión SQLAlchemy para SQL Server.
+    Usa autenticación SQL (UID/PWD) si se proveen usuario y contraseña;
+    de lo contrario, autenticación de Windows (Trusted_Connection=yes).
     """
+    if user and password:
+        auth = f"UID={user};PWD={{{password}}};"
+    else:
+        auth = "Trusted_Connection=yes;"
+
     # Codificamos los parámetros ODBC en formato URL seguro para SQLAlchemy
     params = urllib.parse.quote_plus(
         f"DRIVER={{{driver}}};"
         f"SERVER={server};"
         f"DATABASE={database};"
-        f"Trusted_Connection=yes;"
+        f"{auth}"
         f"TrustServerCertificate=yes;"
     )
 
@@ -82,13 +92,20 @@ def run_etl(datamart: str = "all"):
     OLTP_DB = os.getenv("OLTP_DB", "AdventureWorks2025")
     DW_DB = os.getenv("DW_DB", "AdventureWorks_Datamarts")
     ODBC_DRIVER = os.getenv("ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
+    # Opcionales: si se definen, se usa autenticación SQL (ej. contenedor Docker)
+    SQL_USER = os.getenv("SQL_USER")
+    SQL_PASSWORD = os.getenv("SQL_PASSWORD")
 
     print(f"=== Iniciando pipeline ETL | Modo: {datamart} ===")
     print(f"Origen: {SERVER} / {OLTP_DB} -> Destino: {SERVER} / {DW_DB}")
 
     # 1. Inicializar conexiones a origen y destino
-    oltp_engine = get_sqlserver_engine(SERVER, OLTP_DB, ODBC_DRIVER)
-    dw_engine = get_sqlserver_engine(SERVER, DW_DB, ODBC_DRIVER)
+    oltp_engine = get_sqlserver_engine(
+        SERVER, OLTP_DB, ODBC_DRIVER, SQL_USER, SQL_PASSWORD
+    )
+    dw_engine = get_sqlserver_engine(
+        SERVER, DW_DB, ODBC_DRIVER, SQL_USER, SQL_PASSWORD
+    )
 
     # 2. Ejecutar las 3 fases del ETL en cadena
     raw_data = extract_oltp_tables(oltp_engine, datamart=datamart)

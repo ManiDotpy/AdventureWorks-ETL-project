@@ -1,0 +1,41 @@
+x-sql-env: &sql-env
+  ACCEPT_EULA: "Y"
+  MSSQL_SA_PASSWORD: "SqlServer_2026!"
+  MSSQL_PID: "Developer"  # Developer edition
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: sqlserver-db
+    restart: unless-stopped
+    environment: *sql-env
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - ./backup:/var/opt/mssql/backup:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # One-shot job: restores OLTP + official DW and creates the empty ETL datamart
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: sqlserver-db-init
+    restart: "no"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      <<: *sql-env
+      DB_HOST: sqlserver
+    volumes:
+      - ./init:/init:ro
+      - ../sql:/sql:ro
+    entrypoint: ["/bin/bash", "/init/init-db.sh"]
+
+volumes:
+  sqlserver_data:

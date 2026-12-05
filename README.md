@@ -30,8 +30,20 @@ AdventureWorks-ETL-project/
 │   └── load.py              # Carga de dimensiones y tablas de hechos en SQL Server
 ├── sql/
 │   ├── create_datamarts.sql   # Script DDL (11 dimensiones + 2 hechos con PK y FK)
-│   └── validate_datamarts.sql # Consultas SQL de validación y análisis
+│   ├── validate_datamarts.sql # Consultas SQL de validación y análisis
+│   └── compare_with_dw.sql    # Comparación del DW del ETL contra el DW oficial de Microsoft
+├── docker/                  # SQL Server en Docker con las 3 bases listas (opcional)
+│   ├── docker-compose.yml   # Contenedor SQL Server 2025 + job de inicialización
+│   ├── init/init-db.sh      # Restaura OLTP y DW oficial, y crea el DW del ETL vacío
+│   ├── backup/              # Aquí van los .bak (ignorados por Git)
+│   └── README.md            # Puertos, credenciales y uso del contenedor
+├── docs/                    # Enunciado, entregas y documentación de hallazgos
+│   ├── enunciado_proyecto.pdf
+│   ├── Proyecto_ciencia_de_datos_entrega_1.pdf   # Entrega 1: descripción del OLTP
+│   ├── Proyecto_ciencia_de_datos__entrega_2.pdf  # Entrega 2: modelo dimensional
+│   └── hallazgos_comparacion_dw.md               # Diferencias ETL vs DW oficial y su justificación
 ├── .env.example             # Plantilla de configuración local para cada integrante
+├── .gitattributes           # Finales de línea LF para scripts .sh
 ├── .gitignore               # Exclusión de .venv, .env, backups (.bak) y caché
 ├── LICENSE                  # Licencia del proyecto
 ├── main.py                  # Orquestador principal del pipeline ETL (--datamart)
@@ -156,6 +168,11 @@ pip install -r requirements.txt
 ```
 
 ### 2. Preparar SQL Server (una sola vez por equipo)
+
+> **Opción rápida con Docker:** en lugar de los pasos de abajo, puedes levantar las 3 bases de datos (OLTP, DW oficial y DW del ETL vacío) con un solo comando. Copia los `.bak` en `docker/backup/` y ejecuta `docker compose up -d` dentro de `docker/`. Puertos, credenciales y configuración del `.env` en [`docker/README.md`](docker/README.md).
+
+Instalación manual:
+
 1. Abre **SSMS** y conéctate a tu instancia local (por ejemplo `localhost\SQLEXPRESS`, marcando **Trust server certificate**).
 2. Restaura el backup **`AdventureWorks2025.bak`** (clic derecho en *Databases → Restore Database → Device*). Opcionalmente restaura también **`AdventureWorksDW2025.bak`** si deseas comparar tus totales contra el Data Warehouse oficial.
 3. Abre [`sql/create_datamarts.sql`](sql/create_datamarts.sql) en SSMS y ejecútalo (`F5`). Esto crea la base de datos **`AdventureWorks_Datamarts`** y las 13 tablas con todas sus `PK` y `FK`.
@@ -169,6 +186,10 @@ OLTP_DB=AdventureWorks2025
 DW_DB=AdventureWorks_Datamarts
 ODBC_DRIVER=ODBC Driver 17 for SQL Server
 ```
+
+Si usas autenticación SQL (por ejemplo, el contenedor Docker), agrega `SQL_USER` y `SQL_PASSWORD`. Si no se definen, se usa autenticación de Windows.
+
+> **Driver ODBC:** se requiere **ODBC Driver 17 o 18 for SQL Server**. El driver `SQL Server` que viene con Windows no es compatible con SQLAlchemy y la carga falla.
 
 ### 4. Probar el ETL manualmente desde la terminal
 Con `.venv` activado en la raíz del proyecto, prueba los 3 modos de ejecución:
@@ -208,5 +229,19 @@ Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFO
 | `FactInternetSales` | **60,398** | Total `SalesAmount`: **$29,358,677.22** |
 | `FactResellerSales` | **60,919** | Total `SalesAmount`: **$80,487,704.20** |
 | **Total líneas de pedido (`SalesOrderDetail`)** | **121,317** | **100% de las líneas del OLTP migradas sin pérdidas** |
+
+### 6. Comparar contra el DW oficial de Microsoft
+Ejecuta [`sql/compare_with_dw.sql`](sql/compare_with_dw.sql) con las bases `AdventureWorks_Datamarts` y `AdventureWorksDW2025` en el mismo servidor. Las diferencias encontradas (fechas desplazadas, líneas de Reseller que el DW oficial descarta, cálculo de impuestos y flete, entre otras) y por qué el resultado no es idéntico están documentadas en [`docs/hallazgos_comparacion_dw.md`](docs/hallazgos_comparacion_dw.md).
+
+---
+
+## Documentación
+
+En [`docs/`](docs/) se encuentran:
+
+* [`enunciado_proyecto.pdf`](docs/enunciado_proyecto.pdf): enunciado del proyecto.
+* [`Proyecto_ciencia_de_datos_entrega_1.pdf`](docs/Proyecto_ciencia_de_datos_entrega_1.pdf): descripción del OLTP y selección de las tablas de origen.
+* [`Proyecto_ciencia_de_datos__entrega_2.pdf`](docs/Proyecto_ciencia_de_datos__entrega_2.pdf): modelo dimensional, datamarts y jerarquías.
+* [`hallazgos_comparacion_dw.md`](docs/hallazgos_comparacion_dw.md): comparación del DW generado por el ETL contra el DW oficial y justificación de cada diferencia.
 
 
