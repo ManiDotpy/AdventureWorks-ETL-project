@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Adventure Works - Power BI page background</title>
+<!--
+  Power BI scrollable page background (custom size 1280x2240, page view "Fit to width").
+  Render: msedge --headless --screenshot (see powerbi/design/README.md).
+  Add ?preview to the URL to show the placeholder labels for each slot.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #F5F2FB; }
+  svg { display: block; font-family: "Segoe UI", "Segoe UI Semibold", Arial, sans-serif; }
+  .placeholder { display: none; }
+  body.preview .placeholder { display: inline; }
+  .ph-label { fill: #8B7BA8; font-size: 12px; font-weight: 600; letter-spacing: .4px; }
+  .ph-hint { fill: #B9AFCB; font-size: 11px; }
+  .sec-num { fill: #FFFFFF; font-size: 12px; font-weight: 700; }
+  .sec-title { fill: #2A1B47; font-size: 18px; font-weight: 700; }
+  .sec-sub { fill: #8B7BA8; font-size: 12px; }
+  .card { fill: #FFFFFF; }
+</style>
+</head>
+<body>
+<svg width="1280" height="2240" viewBox="0 0 1280 2240" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bannerGrad" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#1E0846"/>
+      <stop offset="0.45" stop-color="#4A12A8"/>
+      <stop offset="1" stop-color="#8F1BFF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.6">
+      <stop offset="0" stop-color="#C77DFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#C77DFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5B16C9"/>
+      <stop offset="1" stop-color="#B15CFF"/>
+    </linearGradient>
+    <linearGradient id="lineFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C9B6EC"/>
+      <stop offset="1" stop-color="#C9B6EC" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#3B0A80" flood-opacity="0.10"/>
+    </filter>
+    <filter id="bannerShadow" x="-5%" y="-20%" width="110%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#3B0A80" flood-opacity="0.28"/>
+    </filter>
+    <!-- Turns the purple-on-white logo into a white logo with transparent background -->
+    <filter id="logoToWhite" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 1
+                                           0 0 0 0 1
+                                           0 0 0 0 1
+                                           0 -1.15 0 1.08 0"/>
+    </filter>
+    <clipPath id="bannerClip"><rect x="16" y="12" width="1248" height="112" rx="18"/></clipPath>
+  </defs>
+
+  <!-- ================= Banner ================= -->
+  <g filter="url(#bannerShadow)">
+    <rect x="16" y="12" width="1248" height="112" rx="18" fill="url(#bannerGrad)"/>
+  </g>
+  <g clip-path="url(#bannerClip)">
+    <rect x="16" y="12" width="1248" height="112" fill="url(#glow)"/>
+    <g fill="#FFFFFF">
+      <path d="M760 44 L1240 38 L1228 46 L760 48 Z" opacity="0.10"/>
+      <path d="M840 62 L1250 56 L1236 66 L840 66 Z" opacity="0.14"/>
+      <path d="M900 82 L1252 76 L1240 86 L900 86 Z" opacity="0.08"/>
+      <path d="M980 100 L1256 95 L1246 103 L980 104 Z" opacity="0.06"/>
+    </g>
+    <circle cx="1210" cy="125" r="70" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="10"/>
+    <circle cx="1120" cy="135" r="45" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="8"/>
+  </g>
+  <svg x="40" y="28" width="190" height="78" viewBox="300 310 860 360" preserveAspectRatio="xMidYMid meet">
+    <image href="assets/logo.webp" x="0" y="0" width="1536" height="1024" filter="url(#logoToWhite)"/>
+  </svg>
+  <rect x="250" y="34" width="2" height="68" rx="1" fill="#FFFFFF" fill-opacity="0.35"/>
+  <text x="276" y="52" fill="#E3C8FF" font-size="13" font-weight="600" letter-spacing="4">ADVENTURE WORKS</text>
+  <text x="274" y="86" fill="#FFFFFF" font-size="30" font-weight="700" letter-spacing="0.5">Reporte de Ventas</text>
+  <text x="276" y="108" fill="#D7B8FF" font-size="13" letter-spacing="0.5">Ventas por Internet y Revendedores</text>
+
+  <!-- ================= Filter bar ================= -->
+  <g filter="url(#cardShadow)"><rect class="card" x="16" y="136" width="1248" height="64" rx="14"/></g>
+  <rect x="16" y="136" width="5" height="64" rx="2.5" fill="url(#accent)"/>
+  <g fill="#ECE5F7">
+    <rect x="327" y="150" width="1" height="36"/>
+    <rect x="639" y="150" width="1" height="36"/>
+    <rect x="951" y="150" width="1" height="36"/>
+  </g>
+  <g class="placeholder">
+    <text class="ph-label" x="40"  y="172">FILTRO · AÑO</text>
+    <text class="ph-label" x="352" y="172">FILTRO · REGIÓN</text>
+    <text class="ph-label" x="664" y="172">FILTRO · CATEGORÍA</text>
+    <text class="ph-label" x="976" y="172">FILTRO · PAÍS</text>
+  </g>
+
+  <!-- ================= 01 KPIs ================= -->
+  <g transform="translate(16,220)">
+    <rect width="30" height="30" rx="8" fill="url(#accent)"/><text class="sec-num" x="15" y="20" text-anchor="middle">01</text>
+    <text class="sec-title" x="44" y="21">Indicadores clave</text>
+    <rect x="220" y="15" width="1028" height="1" fill="url(#lineFade)"/>
+  </g>
+  <g filter="url(#cardShadow)">
+    <rect class="card" x="16"   y="262" width="198" height="110" rx="14"/>
+    <rect class="card" x="226"  y="262" width="198" height="110" rx="14"/>
+    <rect class="card" x="436"  y="262" width="198" height="110" rx="14"/>
+    <rect class="card" x="646"  y="262" width="198" height="110" rx="14"/>
+    <rect class="card" x="856"  y="262" width="198" height="110" rx="14"/>
+    <rect class="card" x="1066" y="262" width="198" height="110" rx="14"/>
+  </g>
+  <g fill="url(#accent)">
+    <rect x="36"   y="262" width="56" height="4" rx="2"/>
+    <rect x="246"  y="262" width="56" height="4" rx="2"/>
+    <rect x="456"  y="262" width="56" height="4" rx="2"/>
+    <rect x="666"  y="262" width="56" height="4" rx="2"/>
+    <rect x="876"  y="262" width="56" height="4" rx="2"/>
+    <rect x="1086" y="262" width="56" height="4" rx="2"/>
+  </g>
+  <g class="placeholder">
+    <text class="ph-label" x="36"   y="300">KPI 1</text><text class="ph-hint" x="36"   y="318">Ventas totales</text>
+    <text class="ph-label" x="246"  y="300">KPI 2</text><text class="ph-hint" x="246"  y="318">Ventas Internet</text>
+    <text class="ph-label" x="456"  y="300">KPI 3</text><text class="ph-hint" x="456"  y="318">Ventas Revendedores</text>
+    <text class="ph-label" x="666"  y="300">KPI 4</text><text class="ph-hint" x="666"  y="318">Órdenes</text>
+    <text class="ph-label" x="876"  y="300">KPI 5</text><text class="ph-hint" x="876"  y="318">Ticket promedio</text>
+    <text class="ph-label" x="1086" y="300">KPI 6</text><text class="ph-hint" x="1086" y="318">Margen bruto</text>
+  </g>
+
+  <!-- ================= 02 Trend ================= -->
+  <g transform="translate(16,400)">
+    <rect width="30" height="30" rx="8" fill="url(#accent)"/><text class="sec-num" x="15" y="20" text-anchor="middle">02</text>
+    <text class="sec-title" x="44" y="21">Tendencia de ventas</text>
+    <rect x="240" y="15" width="1008" height="1" fill="url(#lineFade)"/>
+  </g>
+  <g filter="url(#cardShadow)"><rect class="card" x="16" y="442" width="1248" height="360" rx="16"/></g>
+  <rect x="36" y="442" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <g class="placeholder">
+    <text class="ph-label" x="40" y="480">GRÁFICO DE LÍNEAS · ventas por mes (Internet vs Revendedores)</text>
+  </g>
+
+  <!-- ================= 03 Composition ================= -->
+  <g transform="translate(16,830)">
+    <rect width="30" height="30" rx="8" fill="url(#accent)"/><text class="sec-num" x="15" y="20" text-anchor="middle">03</text>
+    <text class="sec-title" x="44" y="21">Composición de las ventas</text>
+    <rect x="290" y="15" width="958" height="1" fill="url(#lineFade)"/>
+  </g>
+  <g filter="url(#cardShadow)">
+    <rect class="card" x="16"  y="872" width="618" height="380" rx="16"/>
+    <rect class="card" x="646" y="872" width="618" height="380" rx="16"/>
+  </g>
+  <rect x="36"  y="872" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <rect x="666" y="872" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <g class="placeholder">
+    <text class="ph-label" x="40"  y="910">BARRAS · ventas por categoría</text>
+    <text class="ph-label" x="670" y="910">ANILLO · ventas por región</text>
+  </g>
+
+  <!-- ================= 04 Customers & products ================= -->
+  <g transform="translate(16,1280)">
+    <rect width="30" height="30" rx="8" fill="url(#accent)"/><text class="sec-num" x="15" y="20" text-anchor="middle">04</text>
+    <text class="sec-title" x="44" y="21">Productos y mercados</text>
+    <rect x="250" y="15" width="998" height="1" fill="url(#lineFade)"/>
+  </g>
+  <g filter="url(#cardShadow)">
+    <rect class="card" x="16"  y="1322" width="618" height="400" rx="16"/>
+    <rect class="card" x="646" y="1322" width="618" height="400" rx="16"/>
+  </g>
+  <rect x="36"  y="1322" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <rect x="666" y="1322" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <g class="placeholder">
+    <text class="ph-label" x="40"  y="1360">BARRAS · top 10 productos</text>
+    <text class="ph-label" x="670" y="1360">MAPA · ventas por país</text>
+  </g>
+
+  <!-- ================= 05 Detail table ================= -->
+  <g transform="translate(16,1750)">
+    <rect width="30" height="30" rx="8" fill="url(#accent)"/><text class="sec-num" x="15" y="20" text-anchor="middle">05</text>
+    <text class="sec-title" x="44" y="21">Detalle</text>
+    <rect x="130" y="15" width="1118" height="1" fill="url(#lineFade)"/>
+  </g>
+  <g filter="url(#cardShadow)"><rect class="card" x="16" y="1792" width="1248" height="380" rx="16"/></g>
+  <rect x="36" y="1792" width="72" height="4" rx="2" fill="url(#accent)"/>
+  <g class="placeholder">
+    <text class="ph-label" x="40" y="1830">MATRIZ · categoría / subcategoría × año</text>
+  </g>
+
+  <!-- ================= Footer ================= -->
+  <rect x="16" y="2196" width="1248" height="1" fill="#E4DAF3"/>
+  <text x="16" y="2222" fill="#9A8BB5" font-size="11">Fuente: Data mart AdventureWorks (pipeline ETL propio)</text>
+  <text x="1264" y="2222" fill="#9A8BB5" font-size="11" text-anchor="end">Adventure Works · Reporte de Ventas</text>
+</svg>
+<script>
+  if (location.search.includes('preview')) document.body.classList.add('preview');
+</script>
+</body>
+</html>

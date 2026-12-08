@@ -1,0 +1,32 @@
+{
+  "name": "AdventureWorks Purple",
+  "dataColors": ["#7B2FF7", "#C77DFF", "#3C0E8C", "#F2A900", "#14B8A6", "#E0479E", "#9D8DF1", "#5A5A72"],
+  "background": "#FFFFFF",
+  "foreground": "#2A1B47",
+  "tableAccent": "#7B2FF7",
+  "good": "#14B8A6",
+  "neutral": "#F2A900",
+  "bad": "#E0479E",
+  "maximum": "#3C0E8C",
+  "center": "#9D8DF1",
+  "minimum": "#EDE4FF",
+  "textClasses": {
+    "title": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#2A1B47" },
+    "label": { "fontFace": "Segoe UI", "fontSize": 10, "color": "#5A5A72" },
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#3C0E8C" }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "show": false }],
+        "border": [{ "show": false }],
+        "dropShadow": [{ "show": false }]
+      }
+    },
+    "page": {
+      "*": {
+        "outspace": [{ "color": { "solid": { "color": "#F5F2FB" } } }]
+      }
+    }
+  }
+}
