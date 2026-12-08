@@ -1,0 +1,432 @@
+# Guía de páginas del reporte de ventas
+
+Documento de referencia para que todo el equipo construya las páginas del reporte con la misma estructura,
+el mismo estilo y las mismas medidas. La página **Resumen** ya está terminada y es el modelo a seguir.
+
+| Página | Estado | Pregunta que responde |
+|---|---|---|
+| 0. Resumen | ✅ Terminada | ¿Cómo va el negocio en general? |
+| 1. Productos | ⬜ Pendiente | ¿Qué se vende y qué productos dejan margen? |
+| 2. Mercados | ⬜ Pendiente | ¿Dónde se vende y qué mercados crecen? |
+| 3. Canales | ⬜ Pendiente | ¿Cómo se comparan Internet y revendedores? |
+| 4. Detalle | ⬜ Pendiente | ¿Cuáles son las cifras exactas? |
+
+Documentos relacionados:
+- [`GUIA_DASHBOARD.md`](GUIA_DASHBOARD.md): preparación del modelo y definición de las medidas.
+- [`design/README.md`](design/README.md): imágenes del banner y posiciones.
+
+---
+
+## 1. Antes de empezar una página
+
+### 1.1 Partir siempre de la página Resumen
+No crear páginas desde cero. Clic derecho sobre la pestaña **Resumen** → **Duplicate page**.
+La copia ya trae el banner, la barra de filtros, el fondo y los estilos. Después:
+
+1. Renombrar la pestaña (doble clic sobre el nombre).
+2. Cambiar el título y el subtítulo del banner (tabla 1.3).
+3. Borrar los visuales de contenido y dejar solo banner + filtros.
+4. Construir el contenido de la página según la sección correspondiente de esta guía.
+
+### 1.2 Sincronizar filtros
+**View → Sync slicers**. Los cuatro filtros generales (Año, Región, Categoría, País) deben estar
+sincronizados en todas las páginas: si se elige 2024 en Resumen, Productos también muestra 2024.
+
+### 1.3 Textos del banner
+
+| Página | Título | Subtítulo |
+|---|---|---|
+| Resumen | RESUMEN DE VENTAS | Visión general del desempeño por Internet y revendedores |
+| Productos | PRODUCTOS | Qué se vende más y qué productos dejan mayor margen |
+| Mercados | MERCADOS | Ventas por región y país |
+| Canales | CANALES DE VENTA | Comparación entre ventas por Internet y por revendedores |
+| Detalle | DETALLE DE VENTAS | Cifras por categoría, subcategoría y año |
+
+"ADVENTURE WORKS" se mantiene igual en todas las páginas.
+
+---
+
+## 2. Estándar visual
+
+Todas las páginas deben verse como parte del mismo sistema. Si un visual no cumple esto, se nota.
+
+### 2.1 Colores
+
+| Uso | Color |
+|---|---|
+| **Ventas Internet** (siempre) | `#7B2FF7` morado oscuro |
+| **Ventas Revendedores** (siempre) | `#C77DFF` morado claro |
+| Títulos y números | `#2A1B47` |
+| Textos secundarios | `#8B7BA8` |
+| Línea divisoria de títulos | `#C9B6EC` |
+| Valor positivo / sube | `#14B8A6` verde |
+| Valor negativo / baja | `#E0479E` rosa |
+| Fondo de la página | `#F5F2FB` |
+| Fondo de tarjetas y gráficos | `#FFFFFF` |
+
+> **Regla clave:** Internet y Revendedores tienen **siempre** el mismo color en todos los gráficos de todas
+> las páginas. El lector aprende el código de color una vez y lo reconoce en todo el reporte.
+
+Para gráficos con una sola serie (por ejemplo, ventas por categoría), usar `#7B2FF7`.
+
+### 2.2 Formato de cada visual
+
+| Propiedad | Valor |
+|---|---|
+| Título | Segoe UI Semibold 11, color `#2A1B47`, centrado |
+| Subtítulo | **Off** (o una aclaración breve, nunca el texto automático en inglés) |
+| Divider del título | **On**, color `#C9B6EC` |
+| Background | **On**, `#FFFFFF`, transparencia 0 % |
+| Visual border | **On**, `#EDE4FF`, rounded corners **12** |
+| Shadow | **On**, color `#3B0A80`, transparencia ~85 % |
+| Data labels | Segoe UI 9–10, unidades **Millions** para montos grandes |
+| Gridlines | `#EFE9F8` o **Off** |
+
+Atajo: seleccionar un visual de la página Resumen → **Home → Format painter** (brocha) → clic en el
+visual nuevo. Copia todo el formato.
+
+### 2.3 Estructura de cada página
+
+Todas las páginas siguen el mismo esqueleto vertical:
+
+```
+┌──────────────────────────────────────────┐
+│ BANNER                                   │
+├──────────────────────────────────────────┤
+│ BARRA DE FILTROS (generales + propios)   │
+├──────────────────────────────────────────┤
+│ FILA DE KPI (3 a 6 tarjetas)             │
+├──────────────────────────────────────────┤
+│ GRÁFICO PRINCIPAL (ancho completo)       │
+├────────────────────┬─────────────────────┤
+│ GRÁFICO SECUNDARIO │ GRÁFICO SECUNDARIO  │
+├────────────────────┴─────────────────────┤
+│ TABLA / DETALLE (opcional)               │
+└──────────────────────────────────────────┘
+```
+
+- Mismo margen izquierdo y derecho que el banner.
+- Mismo espacio vertical entre bloques (el de la página Resumen).
+- Visuales de una misma fila: **misma altura y misma posición Y** (Format → Align → Align top).
+- Ajustar el alto del lienzo al contenido para no dejar espacio vacío al final
+  (Format page → Canvas settings → Height).
+
+---
+
+## 3. Reglas de datos
+
+1. **Usar siempre las medidas de `_Medidas`.** Nunca arrastrar columnas numéricas de las tablas de hechos
+   (`SalesAmount`, `OrderQuantity`, etc.) directo a un visual. Si falta un cálculo, se crea una medida
+   nueva (sección 6).
+2. **Filtros que solo afectan a un canal.** Algunas dimensiones están conectadas a una sola tabla de ventas:
+
+   | Dimensión | Filtra Internet | Filtra Revendedores |
+   |---|---|---|
+   | Fecha, Territorio, Producto, Promoción, Moneda | ✅ | ✅ |
+   | `DimCustomer` (clientes) | ✅ | ❌ |
+   | `DimReseller`, `DimEmployee` | ❌ | ✅ |
+
+   Un filtro de `DimReseller` (por ejemplo, tipo de revendedor) **no** filtra las ventas por Internet. Por eso
+   esos filtros van solo en la página Canales y junto a visuales que usan medidas de revendedores. Nunca
+   combinarlos con `Ventas Totales`.
+3. **Para filtrar por país o región, usar `DimSalesTerritory`.** `DimGeography` es la dirección del cliente o
+   del revendedor, no el territorio de la venta.
+4. **Años incompletos.** Los datos van del **30/05/2022** al **29/06/2025** (revendedores hasta el
+   **30/04/2025**). 2022 y 2025 no son años completos:
+   - Para crecimiento usar `% Crecimiento Comparable`, **no** `% Crecimiento Anual`.
+   - En gráficos de tendencia, agregar la nota *"Datos disponibles hasta junio de 2025"*.
+5. **Meses:** usar `DimDate[SpanishMonthName]` (ordenado por `MonthNumberOfYear`).
+
+---
+
+## 4. Medidas disponibles (`_Medidas`)
+
+Todas tienen formato aplicado. Las de la carpeta *Auxiliares* están ocultas y no se usan en visuales.
+
+| Carpeta | Medida | Qué calcula |
+|---|---|---|
+| 01 Ventas | `Ventas Internet` | Ventas del canal Internet |
+| | `Ventas Revendedores` | Ventas del canal revendedores |
+| | `Ventas Totales` | Internet + revendedores |
+| | `% Ventas Internet` | Participación de Internet en el total |
+| 02 Rentabilidad | `Costo Total` | Costo de producto de ambos canales |
+| | `Margen Bruto` | Ventas − costo |
+| | `% Margen Bruto` | Margen sobre ventas |
+| 03 Operacion | `Órdenes` | Pedidos distintos (ambos canales) |
+| | `Ticket Promedio` | Ventas ÷ órdenes |
+| | `Unidades Vendidas` | Cantidad de unidades |
+| | `Clientes` | Clientes distintos (solo Internet) |
+| | `Revendedores Activos` | Revendedores con compras |
+| 04 Tiempo | `Ventas Periodo Actual` | Ventas del período, recortado al rango comparable |
+| | `Ventas Periodo Anterior` | Mismo período, un año antes |
+| | `% Crecimiento Comparable` | Crecimiento real (**usar esta**) |
+| | `Ventas Acumuladas Año` | Acumulado desde enero |
+| | `Ventas Año Anterior`, `% Crecimiento Anual` | Versión antigua, no recomendada |
+| 05 Títulos dinámicos | `Título Ventas` | "Ventas 2024" / "Ventas todos los años" |
+| | `Crecimiento Texto` | "▲ 38.2% vs mismo período año anterior" |
+| | `Color Crecimiento` | Color verde, rosa o gris para el texto anterior |
+| | `Total Anillo` | Total en texto para el centro de anillos |
+
+---
+
+## 5. Páginas
+
+### 0. Resumen ✅ (referencia)
+
+**Objetivo:** en 10 segundos, saber cómo va el negocio.
+
+| Bloque | Contenido |
+|---|---|
+| KPI | Ventas Totales (+ `Crecimiento Texto`), Margen Bruto (+ `% Margen Bruto`), Órdenes, Ticket Promedio, Clientes, % Ventas Internet |
+| Principal | Línea: ventas mensuales por canal |
+| Secundarios | Anillo: ventas por canal · Barras apiladas: ventas por región |
+
+Cualquier duda de formato, copiar de esta página.
+
+---
+
+### 1. Productos
+
+**Objetivo:** identificar qué productos y categorías generan las ventas y cuáles generan **ganancia**.
+Vender mucho no significa ganar mucho: esta página separa volumen de rentabilidad.
+
+**Preguntas que responde:**
+- ¿Qué categoría y subcategoría venden más?
+- ¿Cuáles son los 10 productos más vendidos?
+- ¿Hay productos que venden mucho pero con poco margen (o al revés)?
+- ¿Cómo cambia la mezcla de categorías entre años?
+
+**Filtros:** los 4 generales + **Subcategoría** (`DimProductSubcategory[EnglishProductSubcategoryName]`,
+selección múltiple).
+
+**KPI (4 tarjetas):**
+
+| Tarjeta | Medida | Etiqueta de referencia |
+|---|---|---|
+| Ventas | `Ventas Totales` | `Crecimiento Texto` |
+| Unidades vendidas | `Unidades Vendidas` | — |
+| Margen | `% Margen Bruto` | — |
+| Precio promedio | `Precio Promedio` *(sugerida, sección 6)* | — |
+
+**Visuales:**
+
+| Bloque | Visual | Configuración | Qué muestra |
+|---|---|---|---|
+| Principal | **Treemap** | Category: `EnglishProductCategoryName` → `EnglishProductSubcategoryName` · Values: `Ventas Totales` | Peso de cada categoría y subcategoría. Bikes domina el total. |
+| Secundario izq. | **Barras horizontales (Top 10)** | Eje Y: `DimProduct[EnglishProductName]` · Eje X: `Ventas Totales` · Filtro del visual: *Top N* = 10 por `Ventas Totales` | Los productos estrella |
+| Secundario der. | **Dispersión (Scatter)** | X: `Ventas Totales` · Y: `% Margen Bruto` · Values: `EnglishProductSubcategoryName` · Size: `Unidades Vendidas` | Arriba a la derecha: venden y ganan. Abajo a la derecha: venden pero no ganan. |
+| Detalle | **Matriz** | Filas: Categoría → Subcategoría · Columnas: `CalendarYear` · Valores: `Ventas Totales`, `% Margen Bruto` | Evolución por año, con formato condicional (barras de datos en ventas, color en margen) |
+
+**Hallazgo esperado:** la dispersión es el visual más valioso de la página. Al agregar líneas de promedio
+(Analytics → Average line en ambos ejes) el gráfico queda dividido en cuatro cuadrantes y se puede explicar
+cada uno.
+
+---
+
+### 2. Mercados
+
+**Objetivo:** entender la distribución geográfica de las ventas y qué mercados crecen o pierden peso.
+
+**Preguntas que responde:**
+- ¿Qué país y región venden más?
+- ¿En qué mercados pesa más Internet y en cuáles los revendedores?
+- ¿Qué mercados tienen mejor margen?
+- ¿Qué mercados crecen más respecto del año anterior?
+
+**Filtros:** los 4 generales + **Región específica** (`DimSalesTerritory[SalesTerritoryRegion]`).
+
+**KPI (4 tarjetas):**
+
+| Tarjeta | Medida |
+|---|---|
+| Ventas | `Ventas Totales` (+ `Crecimiento Texto`) |
+| Países con ventas | `Países Activos` *(sugerida)* |
+| Clientes | `Clientes` |
+| Revendedores | `Revendedores Activos` |
+
+**Visuales:**
+
+| Bloque | Visual | Configuración | Qué muestra |
+|---|---|---|---|
+| Principal | **Mapa** (o *Filled map*) | Location: `SalesTerritoryCountry` · Bubble size: `Ventas Totales` · Tooltips: `% Margen Bruto`, `% Ventas Internet` | Dónde está el negocio |
+| Secundario izq. | **Barras apiladas horizontales** | Eje Y: `SalesTerritoryCountry` · Eje X: `Ventas Internet`, `Ventas Revendedores` | Mezcla de canal por país |
+| Secundario der. | **Columnas agrupadas** | Eje X: `SalesTerritoryGroup` · Valores: `Ventas Periodo Actual`, `Ventas Periodo Anterior` | Crecimiento por región, comparando períodos equivalentes |
+| Detalle | **Tabla** | `SalesTerritoryCountry`, `Ventas Totales`, `% Participación` *(sugerida)*, `% Margen Bruto`, `% Crecimiento Comparable`, `Clientes`, `Revendedores Activos` | Ranking de mercados. Formato condicional verde/rosa en `% Crecimiento Comparable` |
+
+**Nota técnica:** el mapa requiere que *Map and filled map visuals* esté habilitado en
+File → Options → Security. Si no se puede usar, reemplazarlo por barras horizontales ordenadas.
+
+---
+
+### 3. Canales
+
+**Objetivo:** comparar los dos modelos de negocio. Internet vende a **personas** (muchas órdenes chicas);
+revendedores vende a **empresas** (pocas órdenes grandes). Esta página explica esa diferencia.
+
+**Preguntas que responde:**
+- ¿Qué canal vende más y cuál crece más?
+- ¿Cómo cambia el ticket promedio entre canales?
+- ¿Qué tipos de revendedor y qué vendedores generan más ventas?
+- ¿Qué peso tienen los descuentos y promociones?
+
+**Filtros:** los 4 generales + **Tipo de revendedor** (`DimReseller[BusinessType]`) + **Tipo de promoción**
+(`DimPromotion[EnglishPromotionType]`).
+
+> ⚠️ El filtro *Tipo de revendedor* solo afecta a las medidas de revendedores (regla 3.2). En esta página,
+> los visuales con `Ventas Internet` deben ignorarlo: seleccionar el filtro → **Format → Edit interactions**
+> → en cada visual de Internet elegir **None** (el ícono de prohibido).
+
+**KPI (comparación lado a lado):**
+
+| Internet | Revendedores |
+|---|---|
+| `Ventas Internet` | `Ventas Revendedores` |
+| `Ticket Internet` *(sugerida)* | `Ticket Revendedores` *(sugerida)* |
+| `Clientes` | `Revendedores Activos` |
+| `Ventas por Cliente` *(sugerida)* | `Ventas por Revendedor` *(sugerida)* |
+
+Organizar las tarjetas en dos columnas, cada una con el color de su canal en la línea divisoria del título.
+
+**Visuales:**
+
+| Bloque | Visual | Configuración | Qué muestra |
+|---|---|---|---|
+| Principal | **Área apilada 100 %** | Eje X: `CalendarYear` → `SpanishMonthName` · Valores: `Ventas Internet`, `Ventas Revendedores` | Cómo cambia la participación de cada canal en el tiempo |
+| Secundario izq. | **Barras horizontales** | Eje Y: `BusinessType` · Eje X: `Ventas Revendedores` | Qué tipo de revendedor compra más |
+| Secundario der. | **Barras horizontales (Top 10)** | Eje Y: `DimEmployee[FirstName]` y `LastName` · Eje X: `Ventas Revendedores` | Mejores vendedores |
+| Detalle | **Tabla (Top 15)** | `DimReseller[ResellerName]`, `BusinessType`, `Ventas Revendedores`, `Órdenes`, `% Margen Bruto` | Principales clientes empresariales |
+
+**Visual adicional opcional:** columnas por `EnglishPromotionType` con `Descuentos` *(sugerida)* y
+`Ventas Totales` para mostrar cuánto se vende con promociones.
+
+---
+
+### 4. Detalle
+
+**Objetivo:** dar las cifras exactas para quien necesita verificar o exportar números. Es la página de
+consulta, no de análisis.
+
+**Filtros:** los 4 generales + **Trimestre** (`DimDate[CalendarQuarter]`).
+
+**Contenido:** una **matriz** de ancho completo:
+
+| Configuración | Valor |
+|---|---|
+| Filas | `EnglishProductCategoryName` → `EnglishProductSubcategoryName` → `EnglishProductName` |
+| Columnas | `CalendarYear` |
+| Valores | `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto` |
+| Formato | Barras de datos en `Ventas Totales`, color de fondo en `% Margen Bruto`, subtotales activados |
+
+**Obtener detalles (drillthrough):** en esta página, arrastrar `EnglishProductCategoryName` y
+`SalesTerritoryCountry` al cuadro **Drill through**. Desde cualquier gráfico de otra página, clic derecho
+sobre una categoría o país → *Drill through → Detalle*, y la matriz se abre filtrada. Power BI agrega
+automáticamente un botón para volver.
+
+---
+
+### Página extra opcional: Tooltip
+
+Una página pequeña que aparece al pasar el mouse sobre un gráfico.
+
+1. Nueva página → Format page → Canvas settings → Type: **Tooltip**.
+2. Tres tarjetas: `Ventas Totales`, `% Margen Bruto`, `Órdenes`.
+3. Format page → Page information → **Allow use as tooltip: On**.
+4. En cada gráfico: General → Tooltips → Type: **Report page** → elegir esta página.
+
+---
+
+## 6. Medidas sugeridas (por crear)
+
+> ⚠️ **Sin validar contra el modelo.** Estas medidas no se crearon todavía. Antes de usarlas en un visual, se
+> deben crear en `_Medidas`, con carpeta y formato, y comprobar que el resultado tenga sentido (por ejemplo,
+> comparando contra una tarjeta existente).
+
+| Medida | Carpeta | Formato | DAX |
+|---|---|---|---|
+| `Precio Promedio` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Totales], [Unidades Vendidas] )` |
+| `% Participación` | 01 Ventas | Porcentaje | `DIVIDE ( [Ventas Totales], CALCULATE ( [Ventas Totales], ALLSELECTED () ) )` |
+| `Países Activos` | 03 Operacion | Entero | `COUNTROWS ( FILTER ( VALUES ( DimSalesTerritory[SalesTerritoryCountry] ), [Ventas Totales] > 0 ) )` |
+| `Ticket Internet` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Internet], DISTINCTCOUNT ( FactInternetSales[SalesOrderNumber] ) )` |
+| `Ticket Revendedores` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Revendedores], DISTINCTCOUNT ( FactResellerSales[SalesOrderNumber] ) )` |
+| `Ventas por Cliente` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Internet], [Clientes] )` |
+| `Ventas por Revendedor` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Revendedores], [Revendedores Activos] )` |
+| `Descuentos` | 02 Rentabilidad | Moneda | `SUM ( FactInternetSales[DiscountAmount] ) + SUM ( FactResellerSales[DiscountAmount] )` |
+
+Reglas para cualquier medida nueva:
+1. Se crea en `_Medidas`, nunca en otra tabla.
+2. Lleva **carpeta** (Display folder), **formato** y una **descripción** corta.
+3. Reutiliza medidas existentes (`[Ventas Totales]`) en vez de repetir `SUM(...)`.
+4. Usa `DIVIDE` en lugar de `/` para evitar errores de división por cero.
+5. Se avisa al equipo cuando se crea, para que nadie haga una duplicada con otro nombre.
+
+---
+
+## 7. Usar IA con el MCP de Power BI
+
+Para medidas complejas, revisar el modelo o hacer cambios en lote, se puede usar un asistente de IA
+(por ejemplo, Claude Code) conectado a Power BI Desktop mediante el **Power BI Modeling MCP** de Microsoft.
+
+### 7.1 Qué puede y qué no puede hacer
+
+| ✅ Puede | ❌ No puede |
+|---|---|
+| Crear, editar y documentar medidas | Crear o mover visuales |
+| Probar medidas con consultas DAX antes de crearlas | Diseñar páginas |
+| Revisar relaciones, columnas y formatos | Cambiar el banner, los colores de un gráfico, etc. |
+| Aplicar formatos y carpetas a muchas medidas a la vez | Reemplazar el criterio de negocio del equipo |
+
+El MCP trabaja sobre el **modelo semántico** (tablas, relaciones, medidas). El diseño de las páginas se hace
+a mano en Power BI Desktop.
+
+### 7.2 Configuración (una sola vez)
+
+1. Tener instalado **Node.js** (para `npx`).
+2. Registrar el servidor en Claude Code:
+   ```powershell
+   claude mcp add powerbi-modeling -- npx -y "@microsoft/powerbi-modeling-mcp@latest" --start
+   ```
+3. La primera vez, el servidor pide aceptar el **EULA** de Microsoft
+   (<https://go.microsoft.com/fwlink/?LinkId=2381247>). Cada persona debe leerlo y aceptarlo por su cuenta.
+
+### 7.3 Flujo de trabajo
+
+1. Abrir `visualization.pbix` (o el `.pbip`) en Power BI Desktop.
+2. Pedirle a la IA: *"Conéctate a mi Power BI Desktop abierto"*. Detecta la instancia local.
+3. Pedir el cambio con contexto concreto. Ejemplos:
+   - *"Crea en `_Medidas` la medida `Ticket Internet` según `powerbi/GUIA_PAGINAS.md`, carpeta 03 Operacion,
+     formato moneda. Pruébala antes con una consulta DAX por año."*
+   - *"Necesito una medida que muestre el ranking de cada producto por ventas dentro de su categoría,
+     respetando los filtros. Propón el DAX, pruébalo y explícame el resultado antes de crearla."*
+   - *"Revisa el modelo e indícame si hay medidas sin formato o sin carpeta."*
+4. **Revisar lo que propone antes de aceptar.** Pedir siempre que pruebe la medida con datos reales y que
+   muestre el resultado.
+5. Guardar en Power BI Desktop (**Ctrl+S**). Los cambios del MCP quedan en el modelo abierto, no en el archivo,
+   hasta guardar.
+6. Hacer commit y avisar al equipo qué medidas se agregaron.
+
+### 7.4 Reglas para trabajar con IA
+
+- **Una sola persona modifica el modelo a la vez.** Dos personas creando medidas en copias distintas del
+  archivo terminan en conflicto.
+- **No cambiar relaciones** sin acordarlo con el equipo: un cambio de relación modifica los números de
+  todas las páginas.
+- **Pedir explicación, no solo código.** Si no se entiende por qué la medida funciona, no se va a poder
+  defender en la presentación.
+- **Desconfiar de números sorprendentes.** Si una medida da un resultado raro (como el −54 % de 2025 con la
+  medida antigua), revisar la lógica antes de mostrarlo.
+
+---
+
+## 8. Checklist por página
+
+Antes de dar una página por terminada:
+
+- [ ] Creada duplicando Resumen, con título y subtítulo correctos
+- [ ] Filtros generales sincronizados; filtros propios con nombres en español
+- [ ] Todos los visuales usan medidas de `_Medidas`
+- [ ] Internet `#7B2FF7` y Revendedores `#C77DFF` en todos los gráficos
+- [ ] Títulos con el mismo formato; subtítulos automáticos desactivados
+- [ ] Visuales alineados, mismo margen que el banner, sin espacio vacío al final
+- [ ] Probada con: todos los años, un año (2024), una región y una categoría
+- [ ] Ningún número contradice a otra página (por ejemplo, el total de Ventas es igual en todas)
+- [ ] Guardado y commit realizado
