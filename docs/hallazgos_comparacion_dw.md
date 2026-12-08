@@ -123,7 +123,7 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 | | Regla |
 |---|---|
 | **DW oficial** | Porcentaje fijo sobre la línea: `TaxAmt = SalesAmount × 8%` y `Freight = SalesAmount × 2,5%`. Se verificó que se cumple en el 100% de las filas de ambos hechos. |
-| **ETL** | Prorrateo del valor real de la cabecera: `TaxAmt = TaxAmt_orden × (SalesAmount / SubTotal)`, y lo mismo para `Freight` ([ETL/transform.py](../ETL/transform.py), función `_prepare_fact_measures`). |
+| **ETL** | Prorrateo del valor real de la cabecera: `TaxAmt = TaxAmt_orden × (SalesAmount / SubTotal)`, y lo mismo para `Freight` ([ETL/transform/helpers.py](../ETL/transform/helpers.py), función `_prepare_fact_measures`). |
 
 **Ejemplo con la orden `SO43659`:**
 - Cabecera en el OLTP: `SubTotal` = 20.565,62, `TaxAmt` = 1.971,51 (9,59%) y `Freight` = 616,10.
@@ -146,7 +146,7 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 
 **Qué se encontró inicialmente:** `ProductStandardCost` difería en 2.449 líneas de `FactInternetSales` cuando el ETL tomaba únicamente el costo actual (`Production.Product.StandardCost`), elevando `TotalProductCost` a 17,67 M contra 17,28 M del oficial.
 
-**Resolución aplicada en el ETL actual:** se implementó SCD Tipo 2 en `DimProduct` alimentado desde `Production.ProductCostHistory` y `Production.ProductListPriceHistory` del OLTP ([ETL/transform.py](../ETL/transform.py)), cruzando cada línea de venta con el `StandardCost` vigente en `OrderDate` mediante `_resolve_scd2_lookup()`. Así el costo histórico proviene fielmente del OLTP sin heredar las fechas corruptas del DW oficial (sección 5).
+**Resolución aplicada en el ETL actual:** se implementó SCD Tipo 2 en `DimProduct` alimentado desde `Production.ProductCostHistory` y `Production.ProductListPriceHistory` del OLTP ([ETL/transform/shared_dims.py](../ETL/transform/shared_dims.py)), cruzando cada línea de venta con el `StandardCost` vigente en `OrderDate` mediante `_resolve_scd2_lookup()`. Así el costo histórico proviene fielmente del OLTP sin heredar las fechas corruptas del DW oficial (sección 5).
 
 ---
 
@@ -169,7 +169,7 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 
 El DW oficial incluye una fila adicional (`SalesTerritoryKey = 11`, `SalesTerritoryAlternateKey = 0`, `SalesTerritoryRegion = 'NA'`) como registro convencional de territorio desconocido.
 
-**Resolución aplicada en el ETL actual:** se agregó dicha fila convencional en `build_shared_dimensions()` ([ETL/transform.py](../ETL/transform.py)) para empatar las 11 filas del DW oficial.
+**Resolución aplicada en el ETL actual:** se agregó dicha fila convencional en `build_shared_dimensions()` ([ETL/transform/shared_dims.py](../ETL/transform/shared_dims.py)) para empatar las 11 filas del DW oficial.
 
 ---
 

@@ -24,31 +24,40 @@ Facultad de Ingeniería — Escuela de Ingeniería de Sistemas y Computación
 ```text
 AdventureWorks-ETL-project/
 ├── ETL/
-│   ├── __init__.py          # Inicializador del paquete ETL
-│   ├── extract.py           # Extracción de tablas desde AdventureWorks OLTP
-│   ├── transform.py         # Limpieza, reglas de negocio y construcción dimensional
-│   └── load.py              # Carga de dimensiones y tablas de hechos en SQL Server
+│   ├── __init__.py               # Inicializador del paquete ETL
+│   ├── extract.py                # Extracción de 24 tablas desde AdventureWorks OLTP
+│   ├── transform/                # Subpaquete de transformación dimensional
+│   │   ├── __init__.py           # Orquestador: expone transform_data()
+│   │   ├── helpers.py            # Parseo XML, fechas, SCD Tipo 2 y medidas de hechos
+│   │   ├── shared_dims.py        # 8 dimensiones conformadas (DimDate, DimProduct, DimGeography, etc.)
+│   │   ├── internet_sales.py     # Datamart 1: DimCustomer + FactInternetSales
+│   │   └── reseller_sales.py     # Datamart 2: DimReseller + DimEmployee + FactResellerSales
+│   └── load.py                   # Carga transaccional ordenada en SQL Server
 ├── sql/
-│   ├── create_datamarts.sql   # Script DDL (11 dimensiones + 2 hechos con PK y FK)
-│   ├── validate_datamarts.sql # Consultas SQL de validación y análisis
-│   └── compare_with_dw.sql    # Comparación del DW del ETL contra el DW oficial de Microsoft
-├── docker/                  # SQL Server en Docker con las 3 bases listas (opcional)
-│   ├── docker-compose.yml   # Contenedor SQL Server 2025 + job de inicialización
-│   ├── init/init-db.sh      # Restaura OLTP y DW oficial, y crea el DW del ETL vacío
-│   ├── backup/              # Aquí van los .bak (ignorados por Git)
-│   └── README.md            # Puertos, credenciales y uso del contenedor
-├── docs/                    # Enunciado, entregas y documentación de hallazgos
+│   ├── create_datamarts.sql      # Script DDL (11 dimensiones + 2 hechos con PK y FK)
+│   ├── validate_datamarts.sql    # Consultas SQL de validación y análisis
+│   └── compare_with_dw.sql       # Comparación del DW del ETL contra el DW oficial de Microsoft
+├── powerbi/
+│   ├── GUIA_DASHBOARD.md         # Guía de modelado, medidas DAX y páginas del dashboard
+│   └── design/                   # Tema visual JSON, fondos, logos y recursos gráficos
+├── docker/                       # SQL Server en Docker con las 3 bases listas (opcional)
+│   ├── docker-compose.yml        # Contenedor SQL Server 2025 + job de inicialización
+│   ├── init/init-db.sh           # Restaura OLTP y DW oficial, y crea el DW del ETL vacío
+│   ├── backup/                   # Aquí van los .bak (ignorados por Git)
+│   └── README.md                 # Puertos, credenciales y uso del contenedor
+├── docs/                         # Enunciado, entregas y documentación de hallazgos
 │   ├── enunciado_proyecto.pdf
 │   ├── Proyecto_ciencia_de_datos_entrega_1.pdf   # Entrega 1: descripción del OLTP
 │   ├── Proyecto_ciencia_de_datos__entrega_2.pdf  # Entrega 2: modelo dimensional
 │   └── hallazgos_comparacion_dw.md               # Diferencias ETL vs DW oficial y su justificación
-├── .env.example             # Plantilla de configuración local para cada integrante
-├── .gitattributes           # Finales de línea LF para scripts .sh
-├── .gitignore               # Exclusión de .venv, .env, backups (.bak) y caché
-├── LICENSE                  # Licencia del proyecto
-├── main.py                  # Orquestador principal del pipeline ETL (--datamart)
-├── README.md                # Documentación del proyecto
-└── requirements.txt         # Dependencias de Python del proyecto
+├── .env.example                  # Plantilla de configuración local para cada integrante
+├── .gitattributes                # Finales de línea LF para scripts .sh
+├── .gitignore                    # Exclusión de .venv, .env, backups (.bak) y caché
+├── LICENSE                       # Licencia del proyecto
+├── main.py                       # Orquestador principal del pipeline ETL (--datamart)
+├── README.md                     # Documentación del proyecto
+├── requirements.txt              # Dependencias de Python del proyecto
+└── visualization.pbix            # Reporte interactivo en Power BI
 ```
 
 ---
@@ -107,7 +116,7 @@ python main.py --datamart reseller
 - [x] Agregar las consultas SQL para geografía (`Person.Address`, `Person.BusinessEntityAddress`, `Person.StateProvince`, `Person.CountryRegion`).
 - [x] Agregar las consultas SQL para promociones y monedas (`Sales.SpecialOffer`, `Sales.Currency`, `Sales.CurrencyRate`).
 
-### 3. Transformación (`ETL/transform.py`)
+### 3. Transformación (`ETL/transform/`)
 - [x] Construir las dimensiones compartidas: `DimDate`, `DimProduct`, `DimPromotion`, `DimCurrency` y `DimSalesTerritory`.
 - [x] Construir las dimensiones específicas: `DimCustomer`, `DimReseller` y `DimEmployee`.
 - [x] Construir las dimensiones normalizadas de jerarquía (Copo de Nieve): `DimProductSubcategory`, `DimProductCategory` y `DimGeography`.
@@ -128,19 +137,19 @@ El proyecto implementa **una sola herramienta ETL modular** (`main.py`) que cons
 ### Arquitectura por fases
 
 1. **Extracción (`ETL/extract.py`)**
-   * Lee únicamente las columnas necesarias desde `AdventureWorks2025` (evitando tipos especiales de SQL Server no soportados por ODBC como `geography` en `Person.Address` o `hierarchyid` en `HumanResources.Employee`).
+   * Lee únicamente las columnas necesarias de 24 tablas de `AdventureWorks2025`, evitando tipos CLR no soportados por ODBC (`geography` en `Person.Address`) y convirtiendo a texto los campos especiales requeridos (`CAST(Demographics AS NVARCHAR(MAX))` en `Person.Person` y `Sales.Store`, y `OrganizationNode.ToString()` en `HumanResources.Employee`).
    * Si se ejecuta `--datamart internet` o `--datamart reseller`, filtra `SalesOrderHeader` y `SalesOrderDetail` directamente en SQL y omite las tablas exclusivas del otro datamart.
 
-2. **Transformación (`ETL/transform.py`)**
-   * `build_shared_dimensions`: genera las **8 dimensiones conformadas** compartidas por ambos datamarts:
-     * `DimDate`: calendario completo con `DateKey` (`YYYYMMDD`), año, semestre, trimestre y mes (en inglés y español) para análisis temporal.
-     * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía normalizada (Copo de Nieve) del catálogo de productos. **`DimProduct` implementa SCD Tipo 2** (606 versiones históricas combinando `ProductCostHistory` y `ProductListPriceHistory` con cruce temporal *Point-in-Time* según `OrderDate`).
-     * `DimGeography` → `DimSalesTerritory`: jerarquía geográfica con país, estado/provincia, ciudad y código postal.
-     * `DimPromotion` y `DimCurrency`.
-   * `build_internet_sales_datamart`: filtra `OnlineOrderFlag = 1`, construye **`DimCustomer`** (enlazado a `DimGeography`) y **`FactInternetSales`**.
-   * `build_reseller_sales_datamart`: filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (las 701 tiendas/sucursales con su ubicación geográfica y atributos extraídos del XML `Demographics`), **`DimEmployee` con SCD Tipo 2** (296 versiones históricas a partir de `EmployeeDepartmentHistory` + `Department`, cruzadas temporalmente según `OrderDate`) y **`FactResellerSales`**.
-   * **Granularidad y medidas:** cada fila en ambas tablas de hechos representa una línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`) con sus llaves subrogadas y las **10 medidas**:
-     * `OrderQuantity`, `UnitPrice`, `ExtendedAmount` (`OrderQuantity × UnitPrice`), `UnitPriceDiscountPct`, `DiscountAmount` (`ExtendedAmount × UnitPriceDiscountPct`), `ProductStandardCost`, `TotalProductCost` (`OrderQuantity × ProductStandardCost`), `SalesAmount` (`LineTotal`), `TaxAmt` y `Freight` (estos dos últimos prorrateados proporcionalmente según `SalesAmount / SubTotal` para evitar multiplicar el impuesto o el flete por la cantidad de líneas de la orden).
+2. **Transformación (`ETL/transform/`)**
+   * **`shared_dims.py` (`build_shared_dimensions`):** genera las **8 dimensiones conformadas** compartidas por ambos datamarts:
+     * `DimDate`: calendario completo (1.461 días, 2022–2025) con `DateKey` (`YYYYMMDD`), atributos calendario y fiscales en inglés y español.
+     * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía Copo de Nieve del catálogo de productos. **`DimProduct` implementa SCD Tipo 2** (606 versiones históricas combinando `ProductCostHistory` y `ProductListPriceHistory` con cruce temporal *Point-in-Time* según `OrderDate`).
+     * `DimGeography` → `DimSalesTerritory`: 655 ubicaciones únicas filtradas a clientes y revendedores, enlazadas a los 11 territorios comerciales (incluyendo la fila convencional `'NA'` del DW oficial).
+     * `DimPromotion` (16 ofertas) y `DimCurrency` (105 monedas).
+   * **`internet_sales.py` (`build_internet_sales_datamart`):** filtra `OnlineOrderFlag = 1`, construye **`DimCustomer`** (18.484 clientes con 12 atributos demográficos parseados del XML `Person.Person.Demographics`, enlazado a `DimGeography`) y **`FactInternetSales`**.
+   * **`reseller_sales.py` (`build_reseller_sales_datamart`):** filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (701 tiendas con atributos del XML `Sales.Store.Demographics` —incluyendo `BusinessType`, `NumberEmployees`, `AnnualSales`, `AnnualRevenue`, `YearOpened`— más `FirstOrderYear` y `LastOrderYear`), **`DimEmployee` con SCD Tipo 2 y jerarquía recursiva `ParentEmployeeKey`** (296 versiones a partir de `EmployeeDepartmentHistory` + `Department` + `OrganizationNode`) y **`FactResellerSales`**.
+   * **`helpers.py`:** centraliza el parseo XML (`_parse_person_demographics`, `_parse_store_demographics`), utilidades de fechas y jerarquía organizacional, `_resolve_scd2_lookup` y `_prepare_fact_measures`, manteniendo la granularidad por línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`) y las **10 medidas**:
+     * `OrderQuantity`, `UnitPrice`, `ExtendedAmount` (`OrderQuantity × UnitPrice`), `UnitPriceDiscountPct`, `DiscountAmount` (`ExtendedAmount × UnitPriceDiscountPct`), `ProductStandardCost`, `TotalProductCost` (`OrderQuantity × ProductStandardCost`), `SalesAmount` (`LineTotal`), `TaxAmt` y `Freight` (estos dos últimos prorrateados proporcionalmente según `SalesAmount / SubTotal`).
 
 3. **Carga (`ETL/load.py`)**
    * Inserta todas las tablas con `if_exists="append"` respetando el orden estricto de llaves foráneas (`LOAD_ORDER`: dimensiones independientes → jerarquías Copo de Nieve → tablas de hechos), conservando intactas todas las `PK` y `FK` en SQL Server.
@@ -221,13 +230,13 @@ Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFO
 | Tabla | Filas esperadas | Validación de negocio |
 | :--- | ---: | :--- |
 | `DimDate` | 1,461 | 4 años completos (`2022`–`2025`) |
-| `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / 10 | Dimensiones conformadas |
+| `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / **11** | Dimensiones conformadas (`DimSalesTerritory` incluye fila `'NA'`) |
 | `DimProductCategory` / `DimProductSubcategory` / `DimProduct` | 4 / 37 / **606** | Jerarquía Copo de Nieve (`DimProduct` con **SCD Tipo 2**) |
-| `DimGeography` | 683 | Ubicaciones únicas (país, estado, ciudad) |
-| `DimCustomer` | 18,484 | Clientes de Internet Sales |
-| `DimReseller` / `DimEmployee` | 701 / **296** | Sucursales y empleados (`DimEmployee` con **SCD Tipo 2**) |
+| `DimGeography` | **655** | Ubicaciones únicas de clientes y revendedores (0 diferencia vs. DW oficial) |
+| `DimCustomer` | 18,484 | Clientes de Internet Sales con 12 atributos demográficos (XML) |
+| `DimReseller` / `DimEmployee` | 701 / **296** | Sucursales y empleados (`DimEmployee` con **SCD Tipo 2** y `ParentEmployeeKey`) |
 | `FactInternetSales` | **60,398** | Total `SalesAmount`: **$29,358,677.22** \| `TotalProductCost`: **$17,277,793.58** |
-| `FactResellerSales` | **60,919** | Total `SalesAmount`: **$80,487,704.20** |
+| `FactResellerSales` | **60,919** | Total `SalesAmount`: **$80,487,704.20** \| `TotalProductCost`: **$80,010,807.23** |
 | **Total líneas de pedido (`SalesOrderDetail`)** | **121,317** | **100% de las líneas del OLTP migradas sin pérdidas** |
 
 ### 6. Comparar contra el DW oficial de Microsoft
@@ -235,13 +244,14 @@ Ejecuta [`sql/compare_with_dw.sql`](sql/compare_with_dw.sql) con las bases `Adve
 
 ---
 
-## Documentación
+## Documentación y Visualización
 
-En [`docs/`](docs/) se encuentran:
+En [`docs/`](docs/) y [`powerbi/`](powerbi/) se encuentran:
 
-* [`enunciado_proyecto.pdf`](docs/enunciado_proyecto.pdf): enunciado del proyecto.
-* [`Proyecto_ciencia_de_datos_entrega_1.pdf`](docs/Proyecto_ciencia_de_datos_entrega_1.pdf): descripción del OLTP y selección de las tablas de origen.
-* [`Proyecto_ciencia_de_datos__entrega_2.pdf`](docs/Proyecto_ciencia_de_datos__entrega_2.pdf): modelo dimensional, datamarts y jerarquías.
-* [`hallazgos_comparacion_dw.md`](docs/hallazgos_comparacion_dw.md): comparación del DW generado por el ETL contra el DW oficial y justificación de cada diferencia.
+* [`docs/enunciado_proyecto.pdf`](docs/enunciado_proyecto.pdf): enunciado del proyecto.
+* [`docs/Proyecto_ciencia_de_datos_entrega_1.pdf`](docs/Proyecto_ciencia_de_datos_entrega_1.pdf): descripción del OLTP y selección de las tablas de origen.
+* [`docs/Proyecto_ciencia_de_datos__entrega_2.pdf`](docs/Proyecto_ciencia_de_datos__entrega_2.pdf): modelo dimensional, datamarts y jerarquías.
+* [`docs/hallazgos_comparacion_dw.md`](docs/hallazgos_comparacion_dw.md): comparación del DW generado por el ETL contra el DW oficial y justificación de cada diferencia.
+* [`powerbi/GUIA_DASHBOARD.md`](powerbi/GUIA_DASHBOARD.md) y [`visualization.pbix`](visualization.pbix): guía paso a paso (modelado, medidas DAX, páginas) y archivo de Power BI.
 
 
