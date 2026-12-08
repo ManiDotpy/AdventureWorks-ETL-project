@@ -58,6 +58,14 @@ def extract_oltp_tables(
             "ProductModelID, SellStartDate, SellEndDate "
             "FROM Production.Product"
         ),
+        "product_cost_history": (
+            "SELECT ProductID, StartDate, EndDate, StandardCost "
+            "FROM Production.ProductCostHistory"
+        ),
+        "product_list_price_history": (
+            "SELECT ProductID, StartDate, EndDate, ListPrice "
+            "FROM Production.ProductListPriceHistory"
+        ),
         "product_models": "SELECT ProductModelID, Name FROM Production.ProductModel",
         "subcategories": (
             "SELECT ProductSubcategoryID, ProductCategoryID, Name "
@@ -116,6 +124,14 @@ def extract_oltp_tables(
             "SELECT BusinessEntityID, NationalIDNumber, JobTitle, BirthDate, "
             "MaritalStatus, Gender, HireDate, SalariedFlag, CurrentFlag "
             "FROM HumanResources.Employee"
+        )
+        queries["employee_dept_history"] = (
+            "SELECT BusinessEntityID, DepartmentID, StartDate, EndDate "
+            "FROM HumanResources.EmployeeDepartmentHistory"
+        )
+        queries["departments"] = (
+            "SELECT DepartmentID, Name AS DepartmentName "
+            "FROM HumanResources.Department"
         )
         queries["sales_persons"] = (
             "SELECT BusinessEntityID, TerritoryID FROM Sales.SalesPerson"

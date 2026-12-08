@@ -118,11 +118,15 @@ OficialAnio AS (
 )
 SELECT
     COALESCE(n.[Año], o.[Año])           AS [Año],
+    CASE
+        WHEN n.[Año] IS NULL THEN 'Solo en DW Oficial (fechas antiguas 2010-2014)'
+        WHEN o.[Año] IS NULL THEN 'Solo en Nuestro ETL (fechas OLTP 2022-2025)'
+        ELSE 'Ambos'
+    END                                  AS NotaCalendario,
     n.Filas                              AS Filas_NuestroETL,
     o.Filas                              AS Filas_DW_Oficial,
     n.Ventas                             AS Ventas_NuestroETL,
-    o.Ventas                             AS Ventas_DW_Oficial,
-    ROUND(n.Ventas - o.Ventas, 2)        AS DiferenciaVentas
+    o.Ventas                             AS Ventas_DW_Oficial
 FROM NuestroAnio n
 FULL OUTER JOIN OficialAnio o ON n.[Año] = o.[Año]
 ORDER BY [Año];
@@ -145,11 +149,15 @@ OficialAnio AS (
 )
 SELECT
     COALESCE(n.[Año], o.[Año])           AS [Año],
+    CASE
+        WHEN n.[Año] IS NULL THEN 'Solo en DW Oficial (fechas antiguas 2010-2014)'
+        WHEN o.[Año] IS NULL THEN 'Solo en Nuestro ETL (fechas OLTP 2022-2025)'
+        ELSE 'Ambos'
+    END                                  AS NotaCalendario,
     n.Filas                              AS Filas_NuestroETL,
     o.Filas                              AS Filas_DW_Oficial,
     n.Ventas                             AS Ventas_NuestroETL,
-    o.Ventas                             AS Ventas_DW_Oficial,
-    ROUND(n.Ventas - o.Ventas, 2)        AS DiferenciaVentas
+    o.Ventas                             AS Ventas_DW_Oficial
 FROM NuestroAnio n
 FULL OUTER JOIN OficialAnio o ON n.[Año] = o.[Año]
 ORDER BY [Año];

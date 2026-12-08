@@ -30,7 +30,8 @@ AdventureWorks-ETL-project/
 │   └── load.py              # Carga de dimensiones y tablas de hechos en SQL Server
 ├── sql/
 │   ├── create_datamarts.sql   # Script DDL (11 dimensiones + 2 hechos con PK y FK)
-│   └── validate_datamarts.sql # Consultas SQL de validación y análisis
+│   ├── validate_datamarts.sql # Consultas SQL de validación y análisis
+│   └── compare_with_dw.sql    # Comparación directa contra AdventureWorksDW2025
 ├── .env.example             # Plantilla de configuración local para cada integrante
 ├── .gitignore               # Exclusión de .venv, .env, backups (.bak) y caché
 ├── LICENSE                  # Licencia del proyecto
@@ -122,11 +123,11 @@ El proyecto implementa **una sola herramienta ETL modular** (`main.py`) que cons
 2. **Transformación (`ETL/transform.py`)**
    * `build_shared_dimensions`: genera las **8 dimensiones conformadas** compartidas por ambos datamarts:
      * `DimDate`: calendario completo con `DateKey` (`YYYYMMDD`), año, semestre, trimestre y mes (en inglés y español) para análisis temporal.
-     * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía normalizada (Copo de Nieve) del catálogo de productos.
+     * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía normalizada (Copo de Nieve) del catálogo de productos. **`DimProduct` implementa SCD Tipo 2** (606 versiones históricas combinando `ProductCostHistory` y `ProductListPriceHistory` con cruce temporal *Point-in-Time* según `OrderDate`).
      * `DimGeography` → `DimSalesTerritory`: jerarquía geográfica con país, estado/provincia, ciudad y código postal.
      * `DimPromotion` y `DimCurrency`.
    * `build_internet_sales_datamart`: filtra `OnlineOrderFlag = 1`, construye **`DimCustomer`** (enlazado a `DimGeography`) y **`FactInternetSales`**.
-   * `build_reseller_sales_datamart`: filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (las 701 tiendas/sucursales con su ubicación geográfica y atributos extraídos del XML `Demographics`), **`DimEmployee`** y **`FactResellerSales`**.
+   * `build_reseller_sales_datamart`: filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (las 701 tiendas/sucursales con su ubicación geográfica y atributos extraídos del XML `Demographics`), **`DimEmployee` con SCD Tipo 2** (296 versiones históricas a partir de `EmployeeDepartmentHistory` + `Department`, cruzadas temporalmente según `OrderDate`) y **`FactResellerSales`**.
    * **Granularidad y medidas:** cada fila en ambas tablas de hechos representa una línea de pedido (`SalesOrderNumber` + `SalesOrderLineNumber`) con sus llaves subrogadas y las **10 medidas**:
      * `OrderQuantity`, `UnitPrice`, `ExtendedAmount` (`OrderQuantity × UnitPrice`), `UnitPriceDiscountPct`, `DiscountAmount` (`ExtendedAmount × UnitPriceDiscountPct`), `ProductStandardCost`, `TotalProductCost` (`OrderQuantity × ProductStandardCost`), `SalesAmount` (`LineTotal`), `TaxAmt` y `Freight` (estos dos últimos prorrateados proporcionalmente según `SalesAmount / SubTotal` para evitar multiplicar el impuesto o el flete por la cantidad de líneas de la orden).
 
@@ -147,7 +148,7 @@ Cada integrante trabaja con su propia instancia local de SQL Server. Las bases d
 * **Python 3.11+** con entorno virtual configurado:
 
 ```powershell
-# Crear y activar el entorno virtual (Windows PowerShell)
+# Crear y activar el entorno virtual 
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
@@ -201,11 +202,11 @@ Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFO
 | :--- | ---: | :--- |
 | `DimDate` | 1,461 | 4 años completos (`2022`–`2025`) |
 | `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / 10 | Dimensiones conformadas |
-| `DimProductCategory` / `DimProductSubcategory` / `DimProduct` | 4 / 37 / 504 | Jerarquía Copo de Nieve completa |
+| `DimProductCategory` / `DimProductSubcategory` / `DimProduct` | 4 / 37 / **606** | Jerarquía Copo de Nieve (`DimProduct` con **SCD Tipo 2**) |
 | `DimGeography` | 683 | Ubicaciones únicas (país, estado, ciudad) |
 | `DimCustomer` | 18,484 | Clientes de Internet Sales |
-| `DimReseller` / `DimEmployee` | 701 / 290 | Sucursales y vendedores de Reseller Sales |
-| `FactInternetSales` | **60,398** | Total `SalesAmount`: **$29,358,677.22** |
+| `DimReseller` / `DimEmployee` | 701 / **296** | Sucursales y empleados (`DimEmployee` con **SCD Tipo 2**) |
+| `FactInternetSales` | **60,398** | Total `SalesAmount`: **$29,358,677.22** \| `TotalProductCost`: **$17,277,793.58** |
 | `FactResellerSales` | **60,919** | Total `SalesAmount`: **$80,487,704.20** |
 | **Total líneas de pedido (`SalesOrderDetail`)** | **121,317** | **100% de las líneas del OLTP migradas sin pérdidas** |
 
