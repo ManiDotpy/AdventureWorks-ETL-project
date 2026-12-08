@@ -3,6 +3,8 @@
 Guía paso a paso para construir el reporte sobre el data mart AdventureWorks.
 Todas las medidas DAX de esta guía fueron probadas contra el modelo de `visualization.pbix`.
 
+Para la estructura detallada de cada página y el uso de IA con el MCP, ver [`GUIA_PAGINAS.md`](GUIA_PAGINAS.md).
+
 **Orden de trabajo:** 1. Preparar el modelo → 2. Tabla de medidas → 3. Medidas → 4. Páginas → 5. Detalles finales.
 
 ---
@@ -128,6 +130,27 @@ DIVIDE ( [Ventas Totales] - [Ventas Año Anterior], [Ventas Año Anterior] )
 ```DAX
 Ventas Acumuladas Año = TOTALYTD ( [Ventas Totales], DimDate[FullDateAlternateKey] )
 ```
+
+#### Crecimiento comparable (recomendado para las tarjetas)
+`% Crecimiento Anual` compara años calendario completos, pero los datos no cubren años completos.
+`% Crecimiento Comparable` compara solo el **mismo período** en ambos años, recortado a las fechas
+con datos de los dos canales (30/05/2022 – 30/04/2025). Medidas creadas en el modelo:
+
+| Medida | Carpeta | Uso |
+|---|---|---|
+| `Inicio Datos`, `Fin Datos` | 04 Tiempo\Auxiliares (ocultas) | Rango con datos en ambos canales |
+| `Ventas Periodo Actual` | 04 Tiempo | Ventas del período elegido, recortado al rango comparable |
+| `Ventas Periodo Anterior` | 04 Tiempo | Mismo período, un año antes |
+| `% Crecimiento Comparable` | 04 Tiempo | Crecimiento real entre ambos |
+| `Crecimiento Texto` | 05 Títulos dinámicos | Etiqueta "▲ 38.2% vs mismo período año anterior" |
+| `Color Crecimiento` | 05 Títulos dinámicos | Verde si sube, rosa si baja, gris si no aplica |
+| `Total Anillo` | 05 Títulos dinámicos | Total en texto para el centro del anillo |
+
+| Año | % Crecimiento Anual (viejo) | % Crecimiento Comparable |
+|---|---|---|
+| 2023 | +117.1 % | +56.6 % |
+| 2024 | +38.2 % | +38.2 % |
+| 2025 | −54.2 % | +74.1 % |
 
 ### 📁 05 Títulos dinámicos
 ```DAX
