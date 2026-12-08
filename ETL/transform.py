@@ -61,9 +61,10 @@ def _to_date_key(series: pd.Series) -> pd.Series:
 
 
 def _parse_store_demographics(xml_text: str | None) -> dict:
-    """Extrae BusinessType, AnnualSales, AnnualRevenue y YearOpened del XML de Sales.Store."""
+    """Extrae BusinessType, NumberEmployees, AnnualSales, AnnualRevenue y YearOpened del XML de Sales.Store."""
     result = {
         "BusinessType": None,
+        "NumberEmployees": None,
         "AnnualSales": None,
         "AnnualRevenue": None,
         "YearOpened": None,
@@ -83,6 +84,8 @@ def _parse_store_demographics(xml_text: str | None) -> dict:
                     "OS": "Warehouse",
                 }
                 result["BusinessType"] = mapping.get(code, code)
+            elif tag == "NumberEmployees" and elem.text:
+                result["NumberEmployees"] = int(elem.text.strip())
             elif tag == "AnnualSales" and elem.text:
                 result["AnnualSales"] = float(elem.text.strip())
             elif tag == "AnnualRevenue" and elem.text:
@@ -92,6 +95,109 @@ def _parse_store_demographics(xml_text: str | None) -> dict:
     except (ET.ParseError, ValueError):
         pass
     return result
+
+
+def _parse_xml_date(text: str | None):
+    """Convierte fechas XML tipo '1966-04-08Z' a datetime.date (o None)."""
+    if not text:
+        return None
+    cleaned = text.strip().rstrip("Zz")
+    dt = pd.to_datetime(cleaned, errors="coerce")
+    return dt.date() if pd.notna(dt) else None
+
+
+def _parse_yearly_income(text: str | None) -> float | None:
+    """Convierte rangos de ingresos del XML IndividualSurvey a valor numérico MONEY."""
+    if not text:
+        return None
+    cleaned = text.strip().lower()
+    bracket_map = {
+        "0-25000": 20000.0,
+        "25001-50000": 40000.0,
+        "50001-75000": 60000.0,
+        "75001-100000": 90000.0,
+        "greater than 100000": 120000.0,
+    }
+    if cleaned in bracket_map:
+        return bracket_map[cleaned]
+    try:
+        return float(cleaned.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _parse_person_demographics(xml_text: str | None) -> dict:
+    """Extrae atributos demográficos del XML IndividualSurvey en Person.Person."""
+    result = {
+        "BirthDate": None,
+        "MaritalStatus": None,
+        "Gender": None,
+        "YearlyIncome": None,
+        "TotalChildren": None,
+        "NumberChildrenAtHome": None,
+        "EnglishEducation": None,
+        "EnglishOccupation": None,
+        "HouseOwnerFlag": None,
+        "NumberCarsOwned": None,
+        "DateFirstPurchase": None,
+        "CommuteDistance": None,
+    }
+    if not xml_text or pd.isna(xml_text):
+        return result
+    try:
+        root = ET.fromstring(str(xml_text))
+        for elem in root.iter():
+            tag = elem.tag.split("}")[-1]
+            val = elem.text.strip() if elem.text else ""
+            if not val:
+                continue
+            if tag == "BirthDate":
+                result["BirthDate"] = _parse_xml_date(val)
+            elif tag == "DateFirstPurchase":
+                result["DateFirstPurchase"] = _parse_xml_date(val)
+            elif tag == "MaritalStatus":
+                result["MaritalStatus"] = val[:1]
+            elif tag == "Gender":
+                result["Gender"] = val[:1]
+            elif tag == "YearlyIncome":
+                result["YearlyIncome"] = _parse_yearly_income(val)
+            elif tag == "TotalChildren":
+                result["TotalChildren"] = int(val)
+            elif tag == "NumberChildrenAtHome":
+                result["NumberChildrenAtHome"] = int(val)
+            elif tag == "Education":
+                result["EnglishEducation"] = val[:40]
+            elif tag == "Occupation":
+                result["EnglishOccupation"] = val[:100]
+            elif tag == "HomeOwnerFlag":
+                result["HouseOwnerFlag"] = val[:1]
+            elif tag == "NumberCarsOwned":
+                result["NumberCarsOwned"] = int(val)
+            elif tag == "CommuteDistance":
+                result["CommuteDistance"] = val[:15]
+    except (ET.ParseError, ValueError):
+        pass
+    return result
+
+
+def _org_depth(org_path: str | None) -> int:
+    """Retorna la profundidad jerárquica de un OrganizationPath (ej. '/' -> 0, '/1/2/' -> 2)."""
+    if not org_path or pd.isna(org_path):
+        return 0
+    parts = [p for p in str(org_path).strip().split("/") if p]
+    return len(parts)
+
+
+def _parent_org_path(org_path: str | None) -> str | None:
+    """Retorna la ruta del jefe directo a partir de OrganizationPath (ej. '/1/2/' -> '/1/')."""
+    if not org_path or pd.isna(org_path):
+        return None
+    parts = [p for p in str(org_path).strip().split("/") if p]
+    if not parts:
+        return None
+    if len(parts) == 1:
+        return "/"
+    return "/" + "/".join(parts[:-1]) + "/"
 
 
 def _build_dim_date(sales_header: pd.DataFrame) -> pd.DataFrame:
@@ -212,14 +318,14 @@ def build_shared_dimensions(
         }
     )
 
-    # 4. DimSalesTerritory
+    # 4. DimSalesTerritory (incluye fila convencional 'NA' del DW oficial de Microsoft)
     territories = pd.merge(
         raw_data["territories"],
         raw_data["country_regions"].rename(columns={"Name": "CountryName"}),
         on="CountryRegionCode",
         how="left",
     ).sort_values("TerritoryID")
-    shared["DimSalesTerritory"] = pd.DataFrame(
+    dim_territory = pd.DataFrame(
         {
             "SalesTerritoryKey": territories["TerritoryID"].astype("int64"),
             "SalesTerritoryAlternateKey": territories["TerritoryID"].astype("int64"),
@@ -230,6 +336,21 @@ def build_shared_dimensions(
             "SalesTerritoryGroup": territories["Group"],
         }
     )
+    if 0 not in set(dim_territory["SalesTerritoryAlternateKey"]):
+        na_key = int(dim_territory["SalesTerritoryKey"].max()) + 1
+        na_row = pd.DataFrame(
+            [
+                {
+                    "SalesTerritoryKey": na_key,
+                    "SalesTerritoryAlternateKey": 0,
+                    "SalesTerritoryRegion": "NA",
+                    "SalesTerritoryCountry": "NA",
+                    "SalesTerritoryGroup": "NA",
+                }
+            ]
+        )
+        dim_territory = pd.concat([dim_territory, na_row], ignore_index=True)
+    shared["DimSalesTerritory"] = dim_territory
 
     # 5. DimProductCategory (Copo de Nieve - Nivel 1)
     categories = raw_data["categories"].sort_values("ProductCategoryID").copy()
@@ -361,9 +482,27 @@ def build_shared_dimensions(
     )
 
     # 8. DimGeography (Copo de Nieve -> DimSalesTerritory)
+    # Filtramos únicamente direcciones asociadas a clientes B2C y tiendas B2B
+    # (evita incluir direcciones exclusivas de proveedores/empleados como hace el DW oficial)
+    valid_entities = set(raw_data["customers"]["PersonID"].dropna().astype("int64")) | set(
+        raw_data["customers"]["StoreID"].dropna().astype("int64")
+    )
+    valid_addr_ids = set(
+        raw_data["business_entity_addresses"][
+            raw_data["business_entity_addresses"]["BusinessEntityID"].isin(valid_entities)
+        ]["AddressID"].dropna().astype("int64")
+    )
+    if "BillToAddressID" in raw_data["sales_header"].columns:
+        valid_addr_ids |= set(
+            raw_data["sales_header"]["BillToAddressID"].dropna().astype("int64")
+        )
+
+    addresses_filtered = raw_data["addresses"][
+        raw_data["addresses"]["AddressID"].isin(valid_addr_ids)
+    ].copy()
+
     addr_full = (
-        raw_data["addresses"]
-        .merge(
+        addresses_filtered.merge(
             raw_data["state_provinces"].rename(columns={"Name": "StateProvinceName"}),
             on="StateProvinceID",
             how="left",
@@ -640,6 +779,13 @@ def build_internet_sales_datamart(
         suffixes=("", "_geo"),
     )
 
+    # Parseo de Demographics XML de Person.Person (perfil demográfico B2C)
+    person_demo_df = pd.DataFrame(
+        [_parse_person_demographics(x) for x in cust["Demographics"]],
+        index=cust.index,
+    )
+    cust = pd.concat([cust, person_demo_df], axis=1)
+
     dim_customer = pd.DataFrame(
         {
             "CustomerKey": cust["CustomerID"].astype("int64"),
@@ -649,8 +795,20 @@ def build_internet_sales_datamart(
             "FirstName": cust["FirstName"],
             "MiddleName": cust["MiddleName"],
             "LastName": cust["LastName"],
+            "BirthDate": cust["BirthDate"],
+            "MaritalStatus": cust["MaritalStatus"],
+            "Gender": cust["Gender"],
             "EmailAddress": cust["EmailAddress"],
+            "YearlyIncome": cust["YearlyIncome"].astype(float),
+            "TotalChildren": cust["TotalChildren"].astype("Int64"),
+            "NumberChildrenAtHome": cust["NumberChildrenAtHome"].astype("Int64"),
+            "EnglishEducation": cust["EnglishEducation"],
+            "EnglishOccupation": cust["EnglishOccupation"],
+            "HouseOwnerFlag": cust["HouseOwnerFlag"],
+            "NumberCarsOwned": cust["NumberCarsOwned"].astype("Int64"),
             "AddressLine1": cust["AddressLine1"],
+            "DateFirstPurchase": cust["DateFirstPurchase"],
+            "CommuteDistance": cust["CommuteDistance"],
         }
     ).drop_duplicates(subset=["CustomerKey"])
 
@@ -749,12 +907,32 @@ def build_reseller_sales_datamart(
     )
     stores = pd.concat([stores, demo_df], axis=1)
 
+    # Primer y último año de orden por tienda revendedora
+    reseller_order_years = (
+        reseller_headers[["CustomerID", "OrderDate"]]
+        .merge(
+            raw_data["customers"][["CustomerID", "StoreID"]].dropna(),
+            on="CustomerID",
+            how="inner",
+        )
+        .assign(_OrderYear=lambda d: pd.to_datetime(d["OrderDate"]).dt.year)
+        .groupby("StoreID", as_index=False)["_OrderYear"]
+        .agg(FirstOrderYear="min", LastOrderYear="max")
+    )
+
     stores = (
         stores.merge(
             store_accounts,
             left_on="BusinessEntityID",
             right_on="StoreID",
             how="left",
+        )
+        .merge(
+            reseller_order_years,
+            left_on="BusinessEntityID",
+            right_on="StoreID",
+            how="left",
+            suffixes=("", "_ord"),
         )
         .merge(store_addr, on="BusinessEntityID", how="left")
         .merge(lookups["address_to_geo"], on="AddressID", how="left")
@@ -768,6 +946,9 @@ def build_reseller_sales_datamart(
             "ResellerAlternateKey": stores["AccountNumber"].fillna(fallback_alt),
             "ResellerName": stores["Name"],
             "BusinessType": stores["BusinessType"],
+            "NumberEmployees": stores["NumberEmployees"].astype("Int64"),
+            "FirstOrderYear": stores["FirstOrderYear"].astype("Int64"),
+            "LastOrderYear": stores["LastOrderYear"].astype("Int64"),
             "AddressLine1": stores["AddressLine1"],
             "AnnualSales": stores["AnnualSales"].astype(float),
             "AnnualRevenue": stores["AnnualRevenue"].astype(float),
@@ -775,7 +956,7 @@ def build_reseller_sales_datamart(
         }
     ).drop_duplicates(subset=["ResellerKey"])
 
-    # 2. DimEmployee (empleados y vendedores con historial SCD Tipo 2)
+    # 2. DimEmployee (empleados y vendedores con historial SCD Tipo 2 + jerarquía ParentEmployeeKey)
     emails = raw_data["email_addresses"].drop_duplicates(subset=["BusinessEntityID"])
     sales_persons = raw_data["sales_persons"].copy()
     sales_persons["SalesPersonFlag"] = True
@@ -793,10 +974,28 @@ def build_reseller_sales_datamart(
         .merge(raw_data["persons"], on="BusinessEntityID", how="inner")
         .merge(emails, on="BusinessEntityID", how="left")
         .merge(sales_persons, on="BusinessEntityID", how="left")
-        .sort_values(["BusinessEntityID", "StartDate"])
-        .reset_index(drop=True)
     )
+    # Orden topológico por profundidad organizacional para que el jefe siempre tenga
+    # EmployeeKey menor que sus subordinados y la FK recursiva se inserte sin errores
+    emp["_org_depth"] = emp["OrganizationPath"].apply(_org_depth)
+    emp["_parent_path"] = emp["OrganizationPath"].apply(_parent_org_path)
+    emp = emp.sort_values(
+        ["_org_depth", "BusinessEntityID", "StartDate"]
+    ).reset_index(drop=True)
     emp["EmployeeKey"] = (emp.index + 1).astype("int64")
+
+    # Mapa OrganizationPath -> EmployeeKey vigente del jefe directo
+    emp_for_parent = emp.assign(_is_current=emp["EndDate"].isna().astype(int))
+    parent_key_map = (
+        emp_for_parent.sort_values(
+            ["OrganizationPath", "_is_current", "StartDate"],
+            ascending=[True, False, False],
+        )
+        .drop_duplicates(subset=["OrganizationPath"])
+        .set_index("OrganizationPath")["EmployeeKey"]
+        .to_dict()
+    )
+    emp["ParentEmployeeKey"] = emp["_parent_path"].map(parent_key_map).astype("Int64")
 
     end_dates_obj = emp["EndDate"].dt.date.astype(object).where(
         emp["EndDate"].notna(), None
@@ -804,6 +1003,7 @@ def build_reseller_sales_datamart(
     dim_employee = pd.DataFrame(
         {
             "EmployeeKey": emp["EmployeeKey"],
+            "ParentEmployeeKey": emp["ParentEmployeeKey"],
             "SalesTerritoryKey": emp["TerritoryID"].astype("Int64"),
             "EmployeeNationalIDAlternateKey": emp["NationalIDNumber"],
             "FirstName": emp["FirstName"],

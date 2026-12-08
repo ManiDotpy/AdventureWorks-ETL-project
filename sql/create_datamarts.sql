@@ -190,8 +190,20 @@ CREATE TABLE dbo.DimCustomer (
     FirstName            NVARCHAR (50)  NULL,
     MiddleName           NVARCHAR (50)  NULL,
     LastName             NVARCHAR (50)  NULL,
+    BirthDate            DATE           NULL,
+    MaritalStatus        NCHAR (1)      NULL,
+    Gender               NVARCHAR (1)   NULL,
     EmailAddress         NVARCHAR (50)  NULL,
+    YearlyIncome         MONEY          NULL,
+    TotalChildren        TINYINT        NULL,
+    NumberChildrenAtHome TINYINT        NULL,
+    EnglishEducation     NVARCHAR (40)  NULL,
+    EnglishOccupation    NVARCHAR (100) NULL,
+    HouseOwnerFlag       NCHAR (1)      NULL,
+    NumberCarsOwned      TINYINT        NULL,
     AddressLine1         NVARCHAR (120) NULL,
+    DateFirstPurchase    DATE           NULL,
+    CommuteDistance      NVARCHAR (15)  NULL,
     CONSTRAINT PK_DimCustomer PRIMARY KEY CLUSTERED (CustomerKey),
     CONSTRAINT FK_DimCustomer_DimGeography FOREIGN KEY (GeographyKey) REFERENCES dbo.DimGeography (GeographyKey)
 );
@@ -205,6 +217,9 @@ CREATE TABLE dbo.DimReseller (
     ResellerAlternateKey NVARCHAR (15)  NOT NULL,
     ResellerName         NVARCHAR (50)  NOT NULL, -- Nombre de la sucursal / tienda
     BusinessType         NVARCHAR (50)  NULL,
+    NumberEmployees      INT            NULL,
+    FirstOrderYear       INT            NULL,
+    LastOrderYear        INT            NULL,
     AddressLine1         NVARCHAR (120) NULL,
     AnnualSales          MONEY          NULL,
     AnnualRevenue        MONEY          NULL,
@@ -215,9 +230,10 @@ CREATE TABLE dbo.DimReseller (
 
 
 GO
--- DimEmployee -> DimSalesTerritory (Vendedores y empleados con historial SCD Tipo 2)
+-- DimEmployee -> DimSalesTerritory + jerarquía recursiva ParentEmployeeKey (SCD Tipo 2)
 CREATE TABLE dbo.DimEmployee (
     EmployeeKey                    INT           NOT NULL,
+    ParentEmployeeKey              INT           NULL,
     SalesTerritoryKey              INT           NULL,
     EmployeeNationalIDAlternateKey NVARCHAR (15) NULL,
     FirstName                      NVARCHAR (50) NOT NULL,
@@ -237,6 +253,7 @@ CREATE TABLE dbo.DimEmployee (
     EndDate                        DATE          NULL,
     [Status]                       NVARCHAR (15) NULL,
     CONSTRAINT PK_DimEmployee PRIMARY KEY CLUSTERED (EmployeeKey),
+    CONSTRAINT FK_DimEmployee_DimEmployee FOREIGN KEY (ParentEmployeeKey) REFERENCES dbo.DimEmployee (EmployeeKey),
     CONSTRAINT FK_DimEmployee_DimSalesTerritory FOREIGN KEY (SalesTerritoryKey) REFERENCES dbo.DimSalesTerritory (SalesTerritoryKey)
 );
 
