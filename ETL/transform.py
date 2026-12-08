@@ -252,25 +252,84 @@ def build_shared_dimensions(
         }
     )
 
-    # 7. DimProduct (Copo de Nieve - Nivel 3 -> DimProductSubcategory)
+    # 7. DimProduct (Copo de Nieve - Nivel 3 -> DimProductSubcategory | SCD Tipo 2)
+    cost_hist = raw_data["product_cost_history"].copy()
+    price_hist = raw_data["product_list_price_history"].copy()
+    cost_hist["StartDate"] = pd.to_datetime(cost_hist["StartDate"])
+    cost_hist["EndDate"] = pd.to_datetime(cost_hist["EndDate"])
+    price_hist["StartDate"] = pd.to_datetime(price_hist["StartDate"])
+    price_hist["EndDate"] = pd.to_datetime(price_hist["EndDate"])
+
+    prod_hist = pd.merge(
+        cost_hist,
+        price_hist,
+        on=["ProductID", "StartDate"],
+        how="outer",
+        suffixes=("_cost", "_price"),
+    )
+    prod_hist["HistEndDate"] = prod_hist["EndDate_cost"].combine_first(
+        prod_hist["EndDate_price"]
+    )
+    prod_hist = prod_hist.rename(
+        columns={
+            "StartDate": "HistStartDate",
+            "StandardCost": "HistStandardCost",
+            "ListPrice": "HistListPrice",
+        }
+    )[
+        [
+            "ProductID",
+            "HistStartDate",
+            "HistEndDate",
+            "HistStandardCost",
+            "HistListPrice",
+        ]
+    ]
+
     products = pd.merge(
         raw_data["products"],
         raw_data["product_models"].rename(columns={"Name": "ModelName"}),
         on="ProductModelID",
         how="left",
-    ).sort_values("ProductID")
+    ).merge(prod_hist, on="ProductID", how="left")
+
+    has_hist = products["HistStartDate"].notna()
+    products["FinalStartDate"] = pd.to_datetime(
+        products["HistStartDate"].where(
+            has_hist, pd.to_datetime(products["SellStartDate"])
+        )
+    )
+    products["FinalEndDate"] = pd.to_datetime(
+        products["HistEndDate"].where(
+            has_hist, pd.to_datetime(products["SellEndDate"])
+        )
+    )
+    products["FinalStandardCost"] = (
+        products["HistStandardCost"]
+        .combine_first(products["StandardCost"])
+        .astype(float)
+    )
+    products["FinalListPrice"] = (
+        products["HistListPrice"].combine_first(products["ListPrice"]).astype(float)
+    )
+
+    products = products.sort_values(["ProductID", "FinalStartDate"]).reset_index(
+        drop=True
+    )
+    products["ProductKey"] = (products.index + 1).astype("int64")
+
     shared["DimProduct"] = pd.DataFrame(
         {
-            "ProductKey": products["ProductID"].astype("int64"),
+            "ProductKey": products["ProductKey"],
             "ProductAlternateKey": products["ProductNumber"],
             "ProductSubcategoryKey": products["ProductSubcategoryID"].astype("Int64"),
             "EnglishProductName": products["Name"],
-            "StandardCost": products["StandardCost"].astype(float),
+            "StandardCost": products["FinalStandardCost"],
             "FinishedGoodsFlag": products["FinishedGoodsFlag"].astype(bool),
             "Color": products["Color"],
             "SafetyStockLevel": products["SafetyStockLevel"].astype("Int64"),
             "ReorderPoint": products["ReorderPoint"].astype("Int64"),
-            "ListPrice": products["ListPrice"].astype(float),
+            "ListPrice": products["FinalListPrice"],
             "Size": products["Size"],
             "Weight": products["Weight"].astype(float),
             "DaysToManufacture": products["DaysToManufacture"].astype("Int64"),
@@ -278,9 +337,26 @@ def build_shared_dimensions(
             "Class": products["Class"].str.strip(),
             "Style": products["Style"].str.strip(),
             "ModelName": products["ModelName"],
-            "StartDate": pd.to_datetime(products["SellStartDate"]),
-            "EndDate": pd.to_datetime(products["SellEndDate"]),
-            "Status": np.where(products["SellEndDate"].isna(), "Current", "Discontinued"),
+            "StartDate": products["FinalStartDate"],
+            "EndDate": products["FinalEndDate"],
+            "Status": np.where(products["FinalEndDate"].isna(), "Current", None),
+        }
+    )
+
+    # Lookup SCD Tipo 2 para cruce temporal (Point-in-Time) de productos en hechos
+    lookups["product_scd2"] = products[
+        [
+            "ProductID",
+            "ProductKey",
+            "FinalStandardCost",
+            "FinalStartDate",
+            "FinalEndDate",
+        ]
+    ].rename(
+        columns={
+            "FinalStandardCost": "StandardCost",
+            "FinalStartDate": "SCD_StartDate",
+            "FinalEndDate": "SCD_EndDate",
         }
     )
 
@@ -368,14 +444,66 @@ def build_shared_dimensions(
     return shared, lookups
 
 
+def _resolve_scd2_lookup(
+    fact_df: pd.DataFrame,
+    scd_lookup: pd.DataFrame,
+    left_id: str,
+    right_id: str,
+    value_cols: list[str],
+) -> pd.DataFrame:
+    """
+    Realiza el cruce temporal (Point-in-Time Lookup) para dimensiones SCD Tipo 2:
+    busca la versión cuya vigencia [SCD_StartDate, SCD_EndDate] contiene OrderDate.
+    Si una venta ocurre fuera del rango histórico registrado (ej. liquidación de
+    inventario 1 día después de SellEndDate), asigna la versión histórica más cercana
+    para no perder transacciones reales del OLTP.
+    """
+    base_keys = fact_df[
+        ["SalesOrderID", "SalesOrderDetailID", left_id, "OrderDate"]
+    ].copy()
+    candidates = pd.merge(
+        base_keys,
+        scd_lookup[[right_id, "SCD_StartDate", "SCD_EndDate"] + value_cols],
+        left_on=left_id,
+        right_on=right_id,
+        how="inner",
+    )
+    order_dt = pd.to_datetime(candidates["OrderDate"])
+    in_range = (order_dt >= candidates["SCD_StartDate"]) & (
+        candidates["SCD_EndDate"].isna() | (order_dt <= candidates["SCD_EndDate"])
+    )
+    started_before = order_dt >= candidates["SCD_StartDate"]
+
+    candidates["_tier"] = np.where(in_range, 0, np.where(started_before, 1, 2))
+    candidates["_dist"] = (order_dt - candidates["SCD_StartDate"]).abs()
+
+    best = (
+        candidates.sort_values(
+            ["SalesOrderID", "SalesOrderDetailID", "_tier", "_dist"]
+        )
+        .drop_duplicates(subset=["SalesOrderID", "SalesOrderDetailID"])[
+            ["SalesOrderID", "SalesOrderDetailID"] + value_cols
+        ]
+    )
+    return pd.merge(
+        fact_df,
+        best,
+        on=["SalesOrderID", "SalesOrderDetailID"],
+        how="inner",
+        validate="one_to_one",
+    )
+
+
 def _prepare_fact_measures(
     orders: pd.DataFrame,
     shared_dims: dict[str, pd.DataFrame],
+    lookups: dict[str, pd.DataFrame],
     currency_rates: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Aplica los lookups de dimensiones compartidas y calcula las 10 medidas
-    de negocio manteniendo la granularidad (SalesOrderNumber + SalesOrderLineNumber).
+    Aplica los lookups de dimensiones compartidas (incluyendo cruce temporal SCD2
+    para DimProduct) y calcula las 10 medidas de negocio manteniendo la granularidad
+    (SalesOrderNumber + SalesOrderLineNumber).
     """
     df = orders.sort_values(["SalesOrderID", "SalesOrderDetailID"]).copy()
 
@@ -387,13 +515,13 @@ def _prepare_fact_measures(
     df["DueDateKey"] = _to_date_key(df["DueDate"])
     df["ShipDateKey"] = _to_date_key(df["ShipDate"])
 
-    # Lookup de DimProduct (ProductKey + StandardCost)
-    df = pd.merge(
+    # Lookup SCD Tipo 2 de DimProduct vigente en OrderDate (ProductKey + StandardCost histórico)
+    df = _resolve_scd2_lookup(
         df,
-        shared_dims["DimProduct"][["ProductKey", "StandardCost"]],
-        left_on="ProductID",
-        right_on="ProductKey",
-        how="inner",
+        lookups["product_scd2"],
+        left_id="ProductID",
+        right_id="ProductID",
+        value_cols=["ProductKey", "StandardCost"],
     )
 
     # Lookup de DimPromotion
@@ -535,7 +663,7 @@ def build_internet_sales_datamart(
         validate="one_to_many",
     )
     fact_df = _prepare_fact_measures(
-        internet_orders, shared_dims, raw_data["currency_rates"]
+        internet_orders, shared_dims, lookups, raw_data["currency_rates"]
     )
     fact_df = pd.merge(
         fact_df,
@@ -647,27 +775,42 @@ def build_reseller_sales_datamart(
         }
     ).drop_duplicates(subset=["ResellerKey"])
 
-    # 2. DimEmployee (empleados y vendedores)
+    # 2. DimEmployee (empleados y vendedores con historial SCD Tipo 2)
     emails = raw_data["email_addresses"].drop_duplicates(subset=["BusinessEntityID"])
     sales_persons = raw_data["sales_persons"].copy()
     sales_persons["SalesPersonFlag"] = True
 
+    edh = (
+        raw_data["employee_dept_history"]
+        .merge(raw_data["departments"], on="DepartmentID", how="left")
+        .copy()
+    )
+    edh["StartDate"] = pd.to_datetime(edh["StartDate"])
+    edh["EndDate"] = pd.to_datetime(edh["EndDate"])
+
     emp = (
-        raw_data["employees"]
+        edh.merge(raw_data["employees"], on="BusinessEntityID", how="inner")
         .merge(raw_data["persons"], on="BusinessEntityID", how="inner")
         .merge(emails, on="BusinessEntityID", how="left")
         .merge(sales_persons, on="BusinessEntityID", how="left")
-        .sort_values("BusinessEntityID")
+        .sort_values(["BusinessEntityID", "StartDate"])
+        .reset_index(drop=True)
+    )
+    emp["EmployeeKey"] = (emp.index + 1).astype("int64")
+
+    end_dates_obj = emp["EndDate"].dt.date.astype(object).where(
+        emp["EndDate"].notna(), None
     )
     dim_employee = pd.DataFrame(
         {
-            "EmployeeKey": emp["BusinessEntityID"].astype("int64"),
+            "EmployeeKey": emp["EmployeeKey"],
             "SalesTerritoryKey": emp["TerritoryID"].astype("Int64"),
             "EmployeeNationalIDAlternateKey": emp["NationalIDNumber"],
             "FirstName": emp["FirstName"],
             "MiddleName": emp["MiddleName"],
             "LastName": emp["LastName"],
             "Title": emp["JobTitle"],
+            "DepartmentName": emp["DepartmentName"],
             "HireDate": pd.to_datetime(emp["HireDate"]).dt.date,
             "BirthDate": pd.to_datetime(emp["BirthDate"]).dt.date,
             "EmailAddress": emp["EmailAddress"],
@@ -676,8 +819,15 @@ def build_reseller_sales_datamart(
             "SalariedFlag": emp["SalariedFlag"].astype(bool),
             "CurrentFlag": emp["CurrentFlag"].astype(bool),
             "SalesPersonFlag": emp["SalesPersonFlag"].fillna(False).astype(bool),
+            "StartDate": emp["StartDate"].dt.date,
+            "EndDate": end_dates_obj,
+            "Status": np.where(emp["EndDate"].isna(), "Current", None),
         }
-    ).drop_duplicates(subset=["EmployeeKey"])
+    )
+
+    emp_scd2 = emp[
+        ["BusinessEntityID", "EmployeeKey", "StartDate", "EndDate"]
+    ].rename(columns={"StartDate": "SCD_StartDate", "EndDate": "SCD_EndDate"})
 
     # 3. FactResellerSales
     reseller_orders = pd.merge(
@@ -688,7 +838,7 @@ def build_reseller_sales_datamart(
         validate="one_to_many",
     )
     fact_df = _prepare_fact_measures(
-        reseller_orders, shared_dims, raw_data["currency_rates"]
+        reseller_orders, shared_dims, lookups, raw_data["currency_rates"]
     )
 
     # Cruce CustomerID -> StoreID -> ResellerKey
@@ -701,13 +851,13 @@ def build_reseller_sales_datamart(
         right_on="ResellerKey",
         how="inner",
     )
-    # Cruce SalesPersonID -> EmployeeKey
-    fact_df = pd.merge(
+    # Cruce temporal SCD Tipo 2: SalesPersonID + OrderDate -> EmployeeKey vigente
+    fact_df = _resolve_scd2_lookup(
         fact_df,
-        dim_employee[["EmployeeKey"]],
-        left_on="SalesPersonID",
-        right_on="EmployeeKey",
-        how="inner",
+        emp_scd2,
+        left_id="SalesPersonID",
+        right_id="BusinessEntityID",
+        value_cols=["EmployeeKey"],
     )
 
     fact_reseller = fact_df[

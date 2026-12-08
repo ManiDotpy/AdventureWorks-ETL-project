@@ -215,7 +215,7 @@ CREATE TABLE dbo.DimReseller (
 
 
 GO
--- DimEmployee -> DimSalesTerritory (Vendedores - Específica de Reseller Sales)
+-- DimEmployee -> DimSalesTerritory (Vendedores y empleados con historial SCD Tipo 2)
 CREATE TABLE dbo.DimEmployee (
     EmployeeKey                    INT           NOT NULL,
     SalesTerritoryKey              INT           NULL,
@@ -224,6 +224,7 @@ CREATE TABLE dbo.DimEmployee (
     MiddleName                     NVARCHAR (50) NULL,
     LastName                       NVARCHAR (50) NOT NULL,
     Title                          NVARCHAR (50) NULL,
+    DepartmentName                 NVARCHAR (50) NULL,
     HireDate                       DATE          NULL,
     BirthDate                      DATE          NULL,
     EmailAddress                   NVARCHAR (50) NULL,
@@ -232,6 +233,9 @@ CREATE TABLE dbo.DimEmployee (
     SalariedFlag                   BIT           NULL,
     CurrentFlag                    BIT           NOT NULL,
     SalesPersonFlag                BIT           NOT NULL,
+    StartDate                      DATE          NOT NULL,
+    EndDate                        DATE          NULL,
+    [Status]                       NVARCHAR (15) NULL,
     CONSTRAINT PK_DimEmployee PRIMARY KEY CLUSTERED (EmployeeKey),
     CONSTRAINT FK_DimEmployee_DimSalesTerritory FOREIGN KEY (SalesTerritoryKey) REFERENCES dbo.DimSalesTerritory (SalesTerritoryKey)
 );

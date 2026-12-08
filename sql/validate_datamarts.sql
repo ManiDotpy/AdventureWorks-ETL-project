@@ -25,6 +25,71 @@ UNION ALL SELECT 'FactInternetSales',     COUNT(*) FROM dbo.FactInternetSales
 UNION ALL SELECT 'FactResellerSales',     COUNT(*) FROM dbo.FactResellerSales;
 GO
 
+-- 1B. Reconciliación matemática contra el OLTP (AdventureWorks2025):
+--     Verifica 0 pérdida de filas, 0 duplicados y $0.00 de diferencia en montos
+WITH OLTP_Resumen AS (
+    SELECT
+        CASE WHEN h.OnlineOrderFlag = 1 THEN 'Internet Sales' ELSE 'Reseller Sales' END AS Canal,
+        COUNT(*)                                  AS Lineas_OLTP,
+        COUNT(DISTINCT h.SalesOrderNumber)        AS Pedidos_OLTP,
+        SUM(CAST(d.OrderQty AS INT))              AS Unidades_OLTP,
+        ROUND(SUM(CAST(d.LineTotal AS MONEY)), 2) AS Ventas_OLTP
+    FROM AdventureWorks2025.Sales.SalesOrderHeader h
+    INNER JOIN AdventureWorks2025.Sales.SalesOrderDetail d ON h.SalesOrderID = d.SalesOrderID
+    GROUP BY h.OnlineOrderFlag
+),
+OLTP_Header AS (
+    SELECT
+        CASE WHEN OnlineOrderFlag = 1 THEN 'Internet Sales' ELSE 'Reseller Sales' END AS Canal,
+        ROUND(SUM(CAST(TaxAmt AS FLOAT)), 2)  AS Impuestos_OLTP,
+        ROUND(SUM(CAST(Freight AS FLOAT)), 2) AS Flete_OLTP
+    FROM AdventureWorks2025.Sales.SalesOrderHeader
+    GROUP BY OnlineOrderFlag
+),
+DW_Resumen AS (
+    SELECT
+        'Internet Sales'                                               AS Canal,
+        COUNT(*)                                                       AS Lineas_ETL,
+        COUNT(*) - COUNT(DISTINCT CONCAT(SalesOrderNumber, '-', SalesOrderLineNumber)) AS Duplicados_ETL,
+        COUNT(DISTINCT SalesOrderNumber)                               AS Pedidos_ETL,
+        SUM(CAST(OrderQuantity AS INT))                                AS Unidades_ETL,
+        ROUND(SUM(CAST(SalesAmount AS MONEY)), 2)                      AS Ventas_ETL,
+        ROUND(SUM(CAST(TaxAmt AS FLOAT)), 2)                           AS Impuestos_ETL,
+        ROUND(SUM(CAST(Freight AS FLOAT)), 2)                          AS Flete_ETL
+    FROM dbo.FactInternetSales
+    UNION ALL
+    SELECT
+        'Reseller Sales',
+        COUNT(*),
+        COUNT(*) - COUNT(DISTINCT CONCAT(SalesOrderNumber, '-', SalesOrderLineNumber)),
+        COUNT(DISTINCT SalesOrderNumber),
+        SUM(CAST(OrderQuantity AS INT)),
+        ROUND(SUM(CAST(SalesAmount AS FLOAT)), 2),
+        ROUND(SUM(CAST(TaxAmt AS FLOAT)), 2),
+        ROUND(SUM(CAST(Freight AS FLOAT)), 2)
+    FROM dbo.FactResellerSales
+)
+SELECT
+    o.Canal,
+    o.Lineas_OLTP,
+    dw.Lineas_ETL,
+    dw.Lineas_ETL - o.Lineas_OLTP                AS Dif_Lineas,
+    dw.Duplicados_ETL,
+    o.Pedidos_OLTP,
+    dw.Pedidos_ETL,
+    o.Unidades_OLTP,
+    dw.Unidades_ETL,
+    o.Ventas_OLTP,
+    dw.Ventas_ETL,
+    ROUND(dw.Ventas_ETL - o.Ventas_OLTP, 2)      AS Dif_Ventas,
+    ROUND(dw.Impuestos_ETL - oh.Impuestos_OLTP, 2) AS Dif_Impuestos,
+    ROUND(dw.Flete_ETL - oh.Flete_OLTP, 2)       AS Dif_Flete
+FROM OLTP_Resumen o
+INNER JOIN OLTP_Header oh ON o.Canal = oh.Canal
+INNER JOIN DW_Resumen dw  ON o.Canal = dw.Canal
+ORDER BY o.Canal;
+GO
+
 -- 2. Ventas a través del tiempo (Año, Semestre, Trimestre, Mes) - Ambos Datamarts
 SELECT
     'Internet Sales'      AS Canal,
