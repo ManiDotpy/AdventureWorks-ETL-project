@@ -2,9 +2,9 @@
 -- Script de Comparación: AdventureWorks_Datamarts (Nuestro ETL)
 --                    vs. AdventureWorksDW2025 (DW Oficial de Microsoft)
 --
--- Como ambas bases de datos están en el mismo servidor (localhost\SQLEXPRESS),
--- SQL Server permite compararlas directamente en una misma consulta usando
--- nombres completos: BaseDeDatos.dbo.Tabla
+-- Como ambas bases de datos están en el mismo servidor (localhost,1433 en Docker
+-- o localhost\SQLEXPRESS local), SQL Server permite compararlas directamente en
+-- una misma consulta usando nombres completos: BaseDeDatos.dbo.Tabla
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -164,20 +164,22 @@ ORDER BY [Año];
 GO
 
 -- -----------------------------------------------------------------------------
--- 5. Diagnóstico: Pedidos de Reseller Sales presentes en OLTP/Nuestro ETL
---    que el DW oficial de Microsoft excluyó históricamente
+-- 5. Diagnóstico: Líneas de Reseller Sales presentes en OLTP/Nuestro ETL
+--    que el DW oficial de Microsoft excluyó históricamente (comparación por
+--    SalesOrderNumber + SalesOrderLineNumber para detectar órdenes totales y parciales)
 -- -----------------------------------------------------------------------------
 SELECT
     n.SalesOrderNumber,
-    d.FullDateAlternateKey AS FechaPedido,
-    COUNT(*)               AS LineasEnOLTP,
-    ROUND(SUM(n.SalesAmount), 2) AS TotalVentasPedido
+    d.FullDateAlternateKey       AS FechaPedido,
+    COUNT(*)                     AS LineasFaltantesEnOficial,
+    ROUND(SUM(n.SalesAmount), 2) AS TotalVentasFaltantes
 FROM AdventureWorks_Datamarts.dbo.FactResellerSales n
 INNER JOIN AdventureWorks_Datamarts.dbo.DimDate d ON n.OrderDateKey = d.DateKey
 WHERE NOT EXISTS (
     SELECT 1
     FROM AdventureWorksDW2025.dbo.FactResellerSales o
     WHERE o.SalesOrderNumber = n.SalesOrderNumber
+      AND o.SalesOrderLineNumber = n.SalesOrderLineNumber
 )
 GROUP BY n.SalesOrderNumber, d.FullDateAlternateKey
 ORDER BY d.FullDateAlternateKey, n.SalesOrderNumber;

@@ -9,7 +9,8 @@ el mismo estilo y las mismas medidas. La página **Resumen** ya está terminada 
 | 1. Productos | ⬜ Pendiente | ¿Qué se vende y qué productos dejan margen? |
 | 2. Mercados | ⬜ Pendiente | ¿Dónde se vende y qué mercados crecen? |
 | 3. Canales | ⬜ Pendiente | ¿Cómo se comparan Internet y revendedores? |
-| 4. Detalle | ⬜ Pendiente | ¿Cuáles son las cifras exactas? |
+| 4. Clientes | ⬜ Pendiente | ¿Quiénes compran por Internet y cuál es su perfil demográfico? |
+| 5. Detalle | ⬜ Pendiente | ¿Cuáles son las cifras exactas? |
 
 Documentos relacionados:
 - [`GUIA_DASHBOARD.md`](GUIA_DASHBOARD.md): preparación del modelo y definición de las medidas.
@@ -40,6 +41,7 @@ sincronizados en todas las páginas: si se elige 2024 en Resumen, Productos tamb
 | Productos | PRODUCTOS | Qué se vende más y qué productos dejan mayor margen |
 | Mercados | MERCADOS | Ventas por región y país |
 | Canales | CANALES DE VENTA | Comparación entre ventas por Internet y por revendedores |
+| Clientes | PERFIL DE CLIENTES | Segmentación demográfica de compradores del canal Internet |
 | Detalle | DETALLE DE VENTAS | Cifras por categoría, subcategoría y año |
 
 "ADVENTURE WORKS" se mantiene igual en todas las páginas.
@@ -301,7 +303,42 @@ Organizar las tarjetas en dos columnas, cada una con el color de su canal en la 
 
 ---
 
-### 4. Detalle
+### 4. Clientes (Internet)
+
+**Objetivo:** conocer el perfil demográfico y socioeconómico de los compradores B2C (canal Internet) usando los atributos parseados de `DimCustomer` (`Person.Person.Demographics`).
+
+**Preguntas que responde:**
+- ¿Qué ocupaciones y niveles educativos generan más ventas por Internet?
+- ¿Cómo se distribuyen las ventas según nivel de ingresos (`YearlyIncome`) y distancia al trabajo (`CommuteDistance`)?
+- ¿Hay diferencia en compras o ticket promedio por género, estado civil, número de hijos o vivienda propia?
+
+**Filtros:** los 4 generales + **Género** (`DimCustomer[Gender]`) + **Estado civil** (`DimCustomer[MaritalStatus]`) + **Vivienda propia** (`DimCustomer[HouseOwnerFlag]`).
+
+> ⚠️ **Regla 3.2:** `DimCustomer` solo está conectada a `FactInternetSales`. Todos los visuales y KPI de esta página deben usar exclusivamente medidas del canal Internet (`Ventas Internet`, `Clientes`, `Ticket Internet`, `Ventas por Cliente`, `% Margen Internet`) — nunca `Ventas Totales` ni `Ventas Revendedores`. Usar siempre el color del canal Internet (`#7B2FF7`).
+
+**KPI (4 tarjetas):**
+
+| Tarjeta | Medida | Etiqueta de referencia |
+|---|---|---|
+| Ventas Internet | `Ventas Internet` | — |
+| Clientes | `Clientes` | — |
+| Ticket Internet | `Ticket Internet` *(sugerida, sección 6)* | — |
+| Ventas por Cliente | `Ventas por Cliente` *(sugerida, sección 6)* | `Ingreso Anual Promedio` *(sugerida)* |
+
+**Visuales:**
+
+| Bloque | Visual | Configuración | Qué muestra |
+|---|---|---|---|
+| Principal | **Columnas agrupadas** | Eje X: `DimCustomer[EnglishOccupation]` · Eje Y: `Ventas Internet` (color `#7B2FF7`) · Tooltips: `Clientes`, `Ticket Internet` | Qué perfiles laborales compran más (ej. *Professional*, *Skilled Manual*, *Management*) |
+| Secundario izq. | **Barras horizontales** | Eje Y: `DimCustomer[EnglishEducation]` · Eje X: `Ventas Internet` | Peso de cada nivel educativo en las ventas B2C |
+| Secundario der. | **Barras horizontales** | Eje Y: `DimCustomer[CommuteDistance]` · Eje X: `Ventas Internet` | Relación entre distancia de desplazamiento y compra de bicicletas/accesorios |
+| Detalle | **Matriz** | Filas: `EnglishOccupation` → `EnglishEducation` · Columnas: `DimCustomer[Gender]` (o `MaritalStatus`) · Valores: `Clientes`, `Ventas Internet`, `Ticket Internet` | Segmentación cruzada con barras de datos en `Ventas Internet` |
+
+**Visual adicional opcional:** columnas por `DimCustomer[YearlyIncome]` (ordenado ascendente) con `Ventas Internet` y `Clientes`, o por `DimCustomer[TotalChildren]`.
+
+---
+
+### 5. Detalle
 
 **Objetivo:** dar las cifras exactas para quien necesita verificar o exportar números. Es la página de
 consulta, no de análisis.
@@ -351,6 +388,8 @@ Una página pequeña que aparece al pasar el mouse sobre un gráfico.
 | `Ventas por Cliente` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Internet], [Clientes] )` |
 | `Ventas por Revendedor` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Revendedores], [Revendedores Activos] )` |
 | `Descuentos` | 02 Rentabilidad | Moneda | `SUM ( FactInternetSales[DiscountAmount] ) + SUM ( FactResellerSales[DiscountAmount] )` |
+| `% Margen Internet` | 02 Rentabilidad | Porcentaje | `DIVIDE ( [Ventas Internet] - SUM ( FactInternetSales[TotalProductCost] ), [Ventas Internet] )` |
+| `Ingreso Anual Promedio` | 03 Operacion | Moneda | `AVERAGE ( DimCustomer[YearlyIncome] )` |
 
 Reglas para cualquier medida nueva:
 1. Se crea en `_Medidas`, nunca en otra tabla.

@@ -33,11 +33,11 @@ Este documento resume las diferencias encontradas entre `AdventureWorks_Datamart
 | DimPromotion | 16 | 16 | 0 | ✅ Igual |
 | DimProductCategory | 4 | 4 | 0 | ✅ Igual |
 | DimProductSubcategory | 37 | 37 | 0 | ✅ Igual |
-| DimProduct | 504 | 606 | -102 | ⚠️ Sin historia SCD (sección 8) |
-| DimEmployee | 290 | 296 | -6 | ⚠️ Sin historia SCD (sección 8) |
-| DimSalesTerritory | 10 | 11 | -1 | ⚠️ Falta la fila "NA" (sección 9) |
-| DimGeography | 683 | 655 | +28 | ❓ Pendiente de análisis (sección 10) |
-| DimDate | 1.461 | 3.652 | -2.191 | ✅ Justificada (sección 3) |
+| DimProduct | 606 | 606 | 0 | ✅ Igual (SCD Tipo 2, sección 8) |
+| DimEmployee | 296 | 296 | 0 | ✅ Igual (SCD Tipo 2 + `ParentEmployeeKey`, secciones 8 y 13) |
+| DimSalesTerritory | 10 | 11 | -1 | ✅ Justificada: sin fila sintética `"NA"` (sección 9) |
+| DimGeography | 655 | 655 | 0 | ✅ Igual (filtrada a clientes y revendedores, sección 10) |
+| DimDate | 1.461 | 3.652 | -2.191 | ✅ Justificada por rango OLTP 2022–2025 (sección 3) |
 
 ### Totales de medidas
 
@@ -48,9 +48,9 @@ Este documento resume las diferencias encontradas entre `AdventureWorks_Datamart
 | DiscountAmount | 0,00 | 0,00 | 527.507,91 | 527.507,93 |
 | TaxAmt | 2.348.694,23 | 2.348.694,23 | 7.838.280,23 | 6.436.047,61 |
 | Freight | 733.968,90 | 733.969,61 | 2.449.462,58 | 2.011.265,92 |
-| TotalProductCost | 17.670.734,34 | 17.277.793,58 | 82.803.743,43 | 79.980.114,38 |
+| TotalProductCost | 17.277.793,58 | 17.277.793,58 | 80.010.807,23 | 79.980.114,38 |
 
-En Reseller, las diferencias de `OrderQuantity` y `SalesAmount` corresponden exactamente a las 64 líneas adicionales (sección 5).
+En `FactInternetSales`, **`OrderQuantity`, `SalesAmount`, `DiscountAmount`, `TaxAmt` y `TotalProductCost` coinciden al centavo** (0,00 de diferencia). En `FactResellerSales`, las diferencias de `OrderQuantity`, `SalesAmount` y `TotalProductCost` corresponden exactamente a las 64 líneas reales que el DW oficial descarta (sección 5), y las de `TaxAmt` y `Freight` al prorrateo fiel de la cabecera (sección 6).
 
 ---
 
@@ -123,7 +123,7 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 | | Regla |
 |---|---|
 | **DW oficial** | Porcentaje fijo sobre la línea: `TaxAmt = SalesAmount × 8%` y `Freight = SalesAmount × 2,5%`. Se verificó que se cumple en el 100% de las filas de ambos hechos. |
-| **ETL** | Prorrateo del valor real de la cabecera: `TaxAmt = TaxAmt_orden × (SalesAmount / SubTotal)`, y lo mismo para `Freight` ([ETL/transform.py](../ETL/transform.py), función `_prepare_fact_measures`). |
+| **ETL** | Prorrateo del valor real de la cabecera: `TaxAmt = TaxAmt_orden × (SalesAmount / SubTotal)`, y lo mismo para `Freight` ([ETL/transform/helpers.py](../ETL/transform/helpers.py), función `_prepare_fact_measures`). |
 
 **Ejemplo con la orden `SO43659`:**
 - Cabecera en el OLTP: `SubTotal` = 20.565,62, `TaxAmt` = 1.971,51 (9,59%) y `Freight` = 616,10.
@@ -144,50 +144,40 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 
 ## 7. Hallazgo: costo estándar del producto
 
-**Qué se encontró:** `ProductStandardCost` difiere en 2.449 líneas de FactInternetSales. Por eso `TotalProductCost` es mayor en el ETL: 17,67 M contra 17,28 M.
+**Qué se encontró inicialmente:** `ProductStandardCost` difería en 2.449 líneas de `FactInternetSales` cuando el ETL tomaba únicamente el costo actual (`Production.Product.StandardCost`), elevando `TotalProductCost` a 17,67 M contra 17,28 M del oficial.
 
-**Causa probable:**
-- El DW oficial toma el costo de la versión del producto vigente en la fecha de la orden, a través de la historia de `DimProduct`.
-- El ETL usa el costo estándar actual del producto (`Production.Product.StandardCost`).
-
-Esta causa no se verificó línea por línea. Además, como el 33% de las versiones de `DimProduct` oficial tienen rangos de fecha inválidos (sección 5), el costo histórico del oficial no es una referencia confiable.
-
-**Decisión:** se mantiene el costo actual. Si en el futuro se implementa la historia de productos (sección 8), el costo histórico debe construirse desde `Production.ProductCostHistory` del OLTP, no copiarse del DW oficial.
+**Resolución aplicada en el ETL actual:** se implementó SCD Tipo 2 en `DimProduct` alimentado desde `Production.ProductCostHistory` y `Production.ProductListPriceHistory` del OLTP ([ETL/transform/shared_dims.py](../ETL/transform/shared_dims.py)), cruzando cada línea de venta con el `StandardCost` vigente en `OrderDate` mediante `_resolve_scd2_lookup()`. Así el costo histórico proviene fielmente del OLTP sin heredar las fechas corruptas del DW oficial (sección 5).
 
 ---
 
 ## 8. Hallazgo: historia de cambios (SCD tipo 2) en DimProduct y DimEmployee
 
-**Qué se encontró:** el DW oficial guarda varias versiones de algunos productos y empleados.
+**Qué se encontró inicialmente:** el DW oficial guarda varias versiones históricas de productos y empleados:
 
-| Dimensión | Entidades distintas | Filas en el oficial | Filas en el ETL |
+| Dimensión | Entidades distintas | Filas en el oficial | Filas en ETL inicial |
 |---|---:|---:|---:|
 | DimProduct | 504 | 606 | 504 |
 | DimEmployee | 290 | 296 | 290 |
 
-En DimEmployee, 5 empleados tienen 2 o 3 versiones.
-
-**Decisión: el ETL mantiene una fila por entidad.** La historia de productos del oficial tiene rangos de vigencia inválidos (sección 5), así que replicarla tal cual introduciría el mismo defecto. Si se decide implementar SCD tipo 2, debe derivarse de las tablas históricas del OLTP:
-- Para productos: `Production.ProductCostHistory` y `Production.ProductListPriceHistory`.
-- Para empleados: `HumanResources.EmployeeDepartmentHistory`.
+**Resolución aplicada en el ETL actual:** ambas dimensiones ahora implementan **SCD Tipo 2** derivado directamente de las tablas históricas del OLTP:
+- **DimProduct:** combina `Production.ProductCostHistory` y `Production.ProductListPriceHistory` con `StartDate`, `EndDate` y `Status`, resolviendo la versión vigente en `OrderDate` para cada hecho.
+- **DimEmployee:** usa `HumanResources.EmployeeDepartmentHistory` + `HumanResources.Department` con `StartDate`, `EndDate` y `Status`, además de la jerarquía recursiva `ParentEmployeeKey` derivada de `OrganizationNode`.
 
 ---
 
 ## 9. Hallazgo: fila "NA" en DimSalesTerritory
 
-El DW oficial incluye una fila adicional que no existe en el OLTP:
+El DW oficial incluye una fila adicional (`SalesTerritoryKey = 11`, `SalesTerritoryAlternateKey = 0`, `SalesTerritoryRegion = 'NA'`) como registro convencional de territorio desconocido.
 
-| SalesTerritoryKey | SalesTerritoryAlternateKey | SalesTerritoryRegion |
-|---:|---:|---|
-| 11 | 0 | NA |
-
-Es un registro convencional de "territorio desconocido" o "no aplica". El ETL no la genera porque ninguna venta del OLTP la necesita. **Estado:** diferencia menor, que se puede agregar si se busca igualdad exacta de filas.
+**Decisión:** el ETL mantiene únicamente los **10 territorios reales del OLTP** porque ninguna venta ni entidad los necesita y evita introducir filas sintéticas inexistentes en la fuente.
 
 ---
 
 ## 10. Hallazgo: DimGeography con 28 filas adicionales
 
-El ETL genera 683 ubicaciones y el oficial 655. **Estado: pendiente de análisis.** Todavía no se identificó si la diferencia se debe al criterio de unicidad (ciudad, estado y código postal) o a las direcciones que se incluyen.
+**Qué se encontró inicialmente:** el ETL generaba 683 ubicaciones frente a 655 del oficial porque construía `DimGeography` sobre todas las filas de `Person.Address` (incluyendo direcciones exclusivas de proveedores y empleados).
+
+**Resolución aplicada en el ETL actual:** `DimGeography` ahora se filtra exclusivamente a las direcciones asociadas a clientes B2C (`PersonID`) y tiendas revendedoras B2B (`StoreID`) en `Person.BusinessEntityAddress` (más `BillToAddressID` de órdenes), eliminando ubicaciones ajenas a los datamarts de ventas.
 
 ---
 
@@ -219,24 +209,23 @@ Las diferencias son menores y no afectan los resultados.
 
 ---
 
-## 13. Columnas faltantes (pendiente)
+## 13. Columnas incorporadas y columnas omitidas deliberadamente
 
-Las 13 tablas del ETL tienen los mismos nombres que en el DW oficial, y sus columnas son un subconjunto de las oficiales. Faltan 92 columnas:
-- Solo una es llave: `DimEmployee.ParentEmployeeKey`, que referencia a la propia `DimEmployee`.
-- El resto son atributos descriptivos: datos demográficos de cliente y revendedor, traducciones, imágenes y fechas.
+En la versión actual del ETL se incorporaron las columnas analíticas más relevantes que faltaban inicialmente:
+- **`DimCustomer`:** 12 atributos demográficos parseados del XML `Person.Person.Demographics` (`BirthDate`, `MaritalStatus`, `Gender`, `YearlyIncome`, `TotalChildren`, `NumberChildrenAtHome`, `EnglishEducation`, `EnglishOccupation`, `HouseOwnerFlag`, `NumberCarsOwned`, `DateFirstPurchase`, `CommuteDistance`).
+- **`DimReseller`:** `NumberEmployees` (desde `Sales.Store.Demographics`), `FirstOrderYear` y `LastOrderYear`.
+- **`DimEmployee`:** `ParentEmployeeKey` (llave foránea recursiva de jerarquía organizacional, única llave que faltaba frente al DW oficial).
 
-Su incorporación se evaluará más adelante.
+Las columnas restantes del DW oficial que se omiten de forma deliberada corresponden a traducciones en múltiples idiomas (francés, chino, árabe, hebreo, etc.), imágenes binarias (`LargePhoto`, `EmployeePhoto`, `SalesTerritoryImage`), campos sintéticos (`IpAddressLocator`) y fechas redundantes en las tablas de hechos.
 
 ---
 
-## 14. Limitaciones del script `sql/compare_with_dw.sql`
+## 14. Estado del script `sql/compare_with_dw.sql`
 
 | Sección | Qué compara | Observación |
 |---|---|---|
 | 1 | Filas por tabla | Válida |
 | 2 | Totales de medidas | Válida |
-| 3 y 4 | Ventas por año | **No es comparable.** Por el desplazamiento de fechas (sección 3), los años del ETL (2022–2025) no se cruzan con los del oficial (2010–2014). |
-| 5 | Órdenes de Reseller que el oficial excluye | **Incompleta.** Solo detecta las 10 órdenes ausentes por completo, no las 13 parciales: ve 10 de las 64 líneas. Debería comparar por `SalesOrderNumber` + `SalesOrderLineNumber`. |
+| 3 y 4 | Ventas por año | **No es comparable directamente.** Por el desplazamiento de fechas (sección 3), los años del ETL (2022–2025) no se cruzan con los del oficial (2010–2014). |
+| 5 | Líneas de Reseller que el oficial excluye | **Corregida.** Ahora compara por `SalesOrderNumber` + `SalesOrderLineNumber`, detectando tanto las 10 órdenes ausentes por completo como las 13 parciales (64 líneas en total). |
 | 6 | Ventas por categoría (Internet Sales) | Válida |
-
-Además, el encabezado del script menciona `localhost\SQLEXPRESS`; con Docker el servidor es `localhost,1433`.

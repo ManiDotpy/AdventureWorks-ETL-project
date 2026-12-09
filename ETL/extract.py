@@ -105,7 +105,8 @@ def extract_oltp_tables(
         ),
         "country_regions": "SELECT CountryRegionCode, Name FROM Person.CountryRegion",
         "persons": (
-            "SELECT BusinessEntityID, PersonType, Title, FirstName, MiddleName, LastName "
+            "SELECT BusinessEntityID, PersonType, Title, FirstName, MiddleName, LastName, "
+            "CAST(Demographics AS NVARCHAR(MAX)) AS Demographics "
             "FROM Person.Person"
         ),
         "email_addresses": (
@@ -122,7 +123,8 @@ def extract_oltp_tables(
         )
         queries["employees"] = (
             "SELECT BusinessEntityID, NationalIDNumber, JobTitle, BirthDate, "
-            "MaritalStatus, Gender, HireDate, SalariedFlag, CurrentFlag "
+            "MaritalStatus, Gender, HireDate, SalariedFlag, CurrentFlag, "
+            "ISNULL(OrganizationNode.ToString(), '/') AS OrganizationPath "
             "FROM HumanResources.Employee"
         )
         queries["employee_dept_history"] = (
