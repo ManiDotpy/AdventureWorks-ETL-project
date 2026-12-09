@@ -76,10 +76,20 @@ def parse_args() -> argparse.Namespace:
             "o 'reseller' (solo Reseller Sales)."
         ),
     )
+    parser.add_argument(
+        "--mode",
+        choices=["incremental", "full"],
+        default="incremental",
+        help=(
+            "Modo de carga en el DW: "
+            "'incremental' (actualiza e inserta sin borrar datos existentes, por defecto) "
+            "o 'full' (borra y recarga las tablas seleccionadas)."
+        ),
+    )
     return parser.parse_args()
 
 
-def run_etl(datamart: str = "all"):
+def run_etl(datamart: str = "all", mode: str = "incremental"):
     """
     Orquesta la ejecución secuencial del pipeline completo:
     Extracción (OLTP) -> Transformación (Pandas) -> Carga (Datamarts).
@@ -96,7 +106,7 @@ def run_etl(datamart: str = "all"):
     SQL_USER = os.getenv("SQL_USER")
     SQL_PASSWORD = os.getenv("SQL_PASSWORD")
 
-    print(f"=== Iniciando pipeline ETL | Modo: {datamart} ===")
+    print(f"=== Iniciando pipeline ETL | Datamart: {datamart} | Modo: {mode} ===")
     print(f"Origen: {SERVER} / {OLTP_DB} -> Destino: {SERVER} / {DW_DB}")
 
     # 1. Inicializar conexiones a origen y destino
@@ -110,12 +120,12 @@ def run_etl(datamart: str = "all"):
     # 2. Ejecutar las 3 fases del ETL en cadena
     raw_data = extract_oltp_tables(oltp_engine, datamart=datamart)
     clean_data = transform_data(raw_data, datamart=datamart)
-    load_datamarts(dw_engine, clean_data, datamart=datamart)
+    load_datamarts(dw_engine, clean_data, datamart=datamart, mode=mode)
 
-    print(f"=== Pipeline ETL ({datamart}) finalizado con éxito. ===")
+    print(f"=== Pipeline ETL ({datamart}, {mode}) finalizado con éxito. ===")
 
 
 # Punto de entrada estándar: garantiza que run_etl() solo se ejecute al correr main.py directamente
 if __name__ == "__main__":
     args = parse_args()
-    run_etl(datamart=args.datamart)
+    run_etl(datamart=args.datamart, mode=args.mode)
