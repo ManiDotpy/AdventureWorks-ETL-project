@@ -225,7 +225,19 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 | Por tipo de negocio | `BusinessType` · `Ventas Revendedores` |
 | Top vendedores | `DimEmployee[FirstName]` + `LastName` · `Ventas Revendedores` |
 
-### Página 5 — Detalle
+### Página 5 — Clientes (Internet)
+*¿Quiénes compran por Internet?* (Exclusiva de `FactInternetSales` + `DimCustomer`, color `#7B2FF7`).
+
+| Visual | Contenido |
+|---|---|
+| Filtros propios | `Gender`, `MaritalStatus`, `HouseOwnerFlag` |
+| Tarjetas | `Ventas Internet`, `Clientes`, `Ticket Internet`, `Ventas por Cliente` |
+| Columnas (principal) | `EnglishOccupation` · `Ventas Internet` |
+| Barras horizontales | `EnglishEducation` · `Ventas Internet` |
+| Barras horizontales | `CommuteDistance` (o `YearlyIncome`) · `Ventas Internet` |
+| Matriz | `EnglishOccupation` → `EnglishEducation` × `Gender` · `Clientes`, `Ventas Internet`, `Ticket Internet` |
+
+### Página 6 — Detalle
 Una **matriz** grande: filas Categoría → Subcategoría → Producto, columnas `CalendarYear`,
 valores `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto`. Para quien necesita los números exactos.
 
