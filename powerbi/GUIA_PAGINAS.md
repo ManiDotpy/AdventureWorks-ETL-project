@@ -1,16 +1,17 @@
 # Guía de páginas del reporte de ventas
 
-Documento de referencia para que todo el equipo construya las páginas del reporte con la misma estructura,
-el mismo estilo y las mismas medidas. La página **Resumen** ya está terminada y es el modelo a seguir.
+Referencia de estructura, estilo y medidas del reporte. **Resumen**, **Mercados** y **Clientes** están terminadas;
+**Productos**, **Canales** y **Detalle** están implementadas en el PBIP de trabajo. Productos y Canales fueron revisadas
+visualmente en Desktop; las interacciones indicadas abajo y la validación visual de Detalle siguen pendientes.
 
 | Página | Estado | Pregunta que responde |
 |---|---|---|
 | 0. Resumen | ✅ Terminada | ¿Cómo va el negocio en general? |
-| 1. Productos | ⬜ Pendiente | ¿Qué se vende y qué productos dejan margen? |
-| 2. Mercados | ⬜ Pendiente | ¿Dónde se vende y qué mercados crecen? |
-| 3. Canales | ⬜ Pendiente | ¿Cómo se comparan Internet y revendedores? |
-| 4. Clientes | ⬜ Pendiente | ¿Quiénes compran por Internet y cuál es su perfil demográfico? |
-| 5. Detalle | ⬜ Pendiente | ¿Cuáles son las cifras exactas? |
+| 1. Productos | Implementada | ¿Qué se vende y qué productos dejan margen? |
+| 2. Mercados | ✅ Terminada | ¿Dónde se vende y qué mercados crecen? |
+| 3. Canales | Implementada | ¿Cómo se comparan Internet y revendedores? |
+| 4. Clientes | ✅ Terminada | ¿Quiénes compran por Internet y cuál es su perfil demográfico? |
+| 5. Detalle | Implementada | ¿Cuáles son las cifras exactas? |
 
 Documentos relacionados:
 - [`GUIA_DASHBOARD.md`](GUIA_DASHBOARD.md): preparación del modelo y definición de las medidas.
@@ -20,18 +21,13 @@ Documentos relacionados:
 
 ## 1. Antes de empezar una página
 
-### 1.1 Partir siempre de la página Resumen
-No crear páginas desde cero. Clic derecho sobre la pestaña **Resumen** → **Duplicate page**.
-La copia ya trae el banner, la barra de filtros, el fondo y los estilos. Después:
-
-1. Renombrar la pestaña (doble clic sobre el nombre).
-2. Cambiar el título y el subtítulo del banner (tabla 1.3).
-3. Borrar los visuales de contenido y dejar solo banner + filtros.
-4. Construir el contenido de la página según la sección correspondiente de esta guía.
+### 1.1 Mantener la estructura compartida
+Las páginas existentes comparten banner, fondo, navegador y filtros generales. Al mantenerlas, conservar esos objetos
+y ajustar solo el contenido analítico que corresponda; no duplicar Resumen para reemplazar una página existente.
 
 ### 1.2 Sincronizar filtros
-**View → Sync slicers**. Los cuatro filtros generales (Año, Región, Categoría, País) deben estar
-sincronizados en todas las páginas: si se elige 2024 en Resumen, Productos también muestra 2024.
+La sincronización debe comprobarse en **View → Sync slicers**. Año y Producto tienen grupos sincronizados en el PBIR;
+Región y País aparecen como segmentadores, pero su sincronización entre páginas está pendiente de validación.
 
 ### 1.3 Textos del banner
 
@@ -40,8 +36,8 @@ sincronizados en todas las páginas: si se elige 2024 en Resumen, Productos tamb
 | Resumen | RESUMEN DE VENTAS | Visión general del desempeño por Internet y revendedores |
 | Productos | PRODUCTOS | Qué se vende más y qué productos dejan mayor margen |
 | Mercados | MERCADOS | Ventas por región y país |
-| Canales | CANALES DE VENTA | Comparación entre ventas por Internet y por revendedores |
-| Clientes | PERFIL DE CLIENTES | Segmentación demográfica de compradores del canal Internet |
+| Canales | CANALES | Comparación entre ventas por Internet y por revendedores |
+| Clientes | CLIENTES | Segmentación demográfica de compradores del canal Internet |
 | Detalle | DETALLE DE VENTAS | Cifras por categoría, subcategoría y año |
 
 "ADVENTURE WORKS" se mantiene igual en todas las páginas.
@@ -151,13 +147,18 @@ Todas tienen formato aplicado. Las de la carpeta *Auxiliares* están ocultas y n
 | | `Ventas Revendedores` | Ventas del canal revendedores |
 | | `Ventas Totales` | Internet + revendedores |
 | | `% Ventas Internet` | Participación de Internet en el total |
+| | `% Participación` | Participación de cada país sobre el total visible |
 | 02 Rentabilidad | `Costo Total` | Costo de producto de ambos canales |
 | | `Margen Bruto` | Ventas − costo |
 | | `% Margen Bruto` | Margen sobre ventas |
 | 03 Operacion | `Órdenes` | Pedidos distintos (ambos canales) |
 | | `Ticket Promedio` | Ventas ÷ órdenes |
+| | `Ticket Internet` | Ventas Internet ÷ órdenes distintas de Internet |
 | | `Unidades Vendidas` | Cantidad de unidades |
 | | `Clientes` | Clientes distintos (solo Internet) |
+| | `Ventas por Cliente` | Ventas Internet ÷ clientes distintos |
+| | `Ingreso Anual Promedio` | Promedio de `DimCustomer[YearlyIncome]` |
+| | `Países Activos` | Países con ventas mayores a 0 |
 | | `Revendedores Activos` | Revendedores con compras |
 | 04 Tiempo | `Ventas Periodo Actual` | Ventas del período, recortado al rango comparable |
 | | `Ventas Periodo Anterior` | Mismo período, un año antes |
@@ -205,27 +206,26 @@ selección múltiple).
 
 | Tarjeta | Medida | Etiqueta de referencia |
 |---|---|---|
-| Ventas | `Ventas Totales` | `Crecimiento Texto` |
+| Ventas | `Ventas Totales` | — |
 | Unidades vendidas | `Unidades Vendidas` | — |
 | Margen | `% Margen Bruto` | — |
-| Precio promedio | `Precio Promedio` *(sugerida, sección 6)* | — |
+| Precio promedio | `Precio Promedio` | — |
 
 **Visuales:**
 
 | Bloque | Visual | Configuración | Qué muestra |
 |---|---|---|---|
-| Principal | **Treemap** | Category: `EnglishProductCategoryName` → `EnglishProductSubcategoryName` · Values: `Ventas Totales` | Peso de cada categoría y subcategoría. Bikes domina el total. |
+| Principal | **Columnas agrupadas** | Eje: `DimProductCategory[EnglishProductCategoryName]` · Valores: `Ventas Totales` · Tooltips: `% Margen Bruto`, `Unidades Vendidas` | Ventas por categoría. La definición PBIR revisada no incluye subcategoría en el eje. |
 | Secundario izq. | **Barras horizontales (Top 10)** | Eje Y: `DimProduct[EnglishProductName]` · Eje X: `Ventas Totales` · Filtro del visual: *Top N* = 10 por `Ventas Totales` | Los productos estrella |
 | Secundario der. | **Dispersión (Scatter)** | X: `Ventas Totales` · Y: `% Margen Bruto` · Values: `EnglishProductSubcategoryName` · Size: `Unidades Vendidas` | Arriba a la derecha: venden y ganan. Abajo a la derecha: venden pero no ganan. |
-| Detalle | **Matriz** | Filas: Categoría → Subcategoría · Columnas: `CalendarYear` · Valores: `Ventas Totales`, `% Margen Bruto` | Evolución por año, con formato condicional (barras de datos en ventas, color en margen) |
+| Detalle | **Matriz** | Filas: Categoría → Subcategoría · Columnas: `CalendarYear` · Valores: `Ventas Totales`, `% Margen Bruto` | Evolución anual; el PBIR configura margen condicional. Barras de datos en ventas no están verificadas. |
 
-**Hallazgo esperado:** la dispersión es el visual más valioso de la página. Al agregar líneas de promedio
-(Analytics → Average line en ambos ejes) el gráfico queda dividido en cuatro cuadrantes y se puede explicar
-cada uno.
+**Estado de validación:** Productos fue revisada visualmente en Desktop. Revisar los filtros heredados; las líneas de promedio
+no están documentadas como implementadas y la matriz no tiene barras de datos verificadas.
 
 ---
 
-### 2. Mercados
+### 2. Mercados ✅
 
 **Objetivo:** entender la distribución geográfica de las ventas y qué mercados crecen o pierden peso.
 
@@ -274,18 +274,18 @@ revendedores vende a **empresas** (pocas órdenes grandes). Esta página explica
 **Filtros:** los 4 generales + **Tipo de revendedor** (`DimReseller[BusinessType]`) + **Tipo de promoción**
 (`DimPromotion[EnglishPromotionType]`).
 
-> ⚠️ El filtro *Tipo de revendedor* solo afecta a las medidas de revendedores (regla 3.2). En esta página,
-> los visuales con `Ventas Internet` deben ignorarlo: seleccionar el filtro → **Format → Edit interactions**
-> → en cada visual de Internet elegir **None** (el ícono de prohibido).
+> ⚠️ El filtro *Tipo de revendedor* solo corresponde a visuales de revendedores. La interacción de BusinessType y Empleado
+> con KPI/series de Internet debe comprobarse en Desktop. Se detectaron filtros heredados en los visuales de BusinessType y empleados;
+> revisar también esos filtros y la sincronización de Región y País antes de dar las interacciones por correctas.
 
 **KPI (comparación lado a lado):**
 
 | Internet | Revendedores |
 |---|---|
 | `Ventas Internet` | `Ventas Revendedores` |
-| `Ticket Internet` *(sugerida)* | `Ticket Revendedores` *(sugerida)* |
+| `Ticket Internet` | `Ticket Revendedores` |
 | `Clientes` | `Revendedores Activos` |
-| `Ventas por Cliente` *(sugerida)* | `Ventas por Revendedor` *(sugerida)* |
+| `Ventas por Cliente` | `Ventas por Revendedor` |
 
 Organizar las tarjetas en dos columnas, cada una con el color de su canal en la línea divisoria del título.
 
@@ -296,14 +296,21 @@ Organizar las tarjetas en dos columnas, cada una con el color de su canal en la 
 | Principal | **Área apilada 100 %** | Eje X: `CalendarYear` → `SpanishMonthName` · Valores: `Ventas Internet`, `Ventas Revendedores` | Cómo cambia la participación de cada canal en el tiempo |
 | Secundario izq. | **Barras horizontales** | Eje Y: `BusinessType` · Eje X: `Ventas Revendedores` | Qué tipo de revendedor compra más |
 | Secundario der. | **Barras horizontales (Top 10)** | Eje Y: `DimEmployee[FirstName]` y `LastName` · Eje X: `Ventas Revendedores` | Mejores vendedores |
-| Detalle | **Tabla (Top 15)** | `DimReseller[ResellerName]`, `BusinessType`, `Ventas Revendedores`, `Órdenes`, `% Margen Bruto` | Principales clientes empresariales |
+| Detalle | **Tabla (Top 15)** | `DimReseller[ResellerName]`, `BusinessType`, `Ventas Revendedores`, `Órdenes Revendedores`, `% Margen Revendedores` | Principales revendedores |
 
-**Visual adicional opcional:** columnas por `EnglishPromotionType` con `Descuentos` *(sugerida)* y
-`Ventas Totales` para mostrar cuánto se vende con promociones.
+**Medida de margen del canal:**
+```DAX
+% Margen Revendedores =
+DIVIDE (
+    [Ventas Revendedores] - SUM ( FactResellerSales[TotalProductCost] ),
+    [Ventas Revendedores]
+)
+```
+Calcula el margen bruto porcentual del canal de revendedores; su formato es porcentaje. No hay visual de descuentos.
 
 ---
 
-### 4. Clientes (Internet)
+### 4. Clientes (Internet) ✅
 
 **Objetivo:** conocer el perfil demográfico y socioeconómico de los compradores B2C (canal Internet) usando los atributos parseados de `DimCustomer` (`Person.Person.Demographics`).
 
@@ -343,7 +350,8 @@ Organizar las tarjetas en dos columnas, cada una con el color de su canal en la 
 **Objetivo:** dar las cifras exactas para quien necesita verificar o exportar números. Es la página de
 consulta, no de análisis.
 
-**Filtros:** los 4 generales + **Trimestre** (`DimDate[CalendarQuarter]`).
+**Filtros:** los cuatro segmentadores generales. El de período incluye año, `Trimestre`, mes y fecha; no se agrega un
+segmentador de trimestre separado. La interacción y sincronización requieren comprobación en Desktop.
 
 **Contenido:** una **matriz** de ancho completo:
 
@@ -352,12 +360,11 @@ consulta, no de análisis.
 | Filas | `EnglishProductCategoryName` → `EnglishProductSubcategoryName` → `EnglishProductName` |
 | Columnas | `CalendarYear` |
 | Valores | `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto` |
-| Formato | Barras de datos en `Ventas Totales`, color de fondo en `% Margen Bruto`, subtotales activados |
+| Formato | El PBIR incluye formato condicional de fondo en `% Margen Bruto` y subtotales de filas/columnas. Las barras de datos en ventas y el total general requieren comprobación en Desktop. |
 
-**Obtener detalles (drillthrough):** en esta página, arrastrar `EnglishProductCategoryName` y
-`SalesTerritoryCountry` al cuadro **Drill through**. Desde cualquier gráfico de otra página, clic derecho
-sobre una categoría o país → *Drill through → Detalle*, y la matriz se abre filtrada. Power BI agrega
-automáticamente un botón para volver.
+**Pendiente de validación:** la página no declara campos de drillthrough en PBIR. No documentar esta función como disponible
+hasta configurarla y probarla en Power BI Desktop. La legibilidad y el comportamiento de expansión de la matriz también requieren
+validación visual en Desktop.
 
 ---
 
@@ -374,22 +381,21 @@ Una página pequeña que aparece al pasar el mouse sobre un gráfico.
 
 ## 6. Medidas sugeridas (por crear)
 
-> ⚠️ **Sin validar contra el modelo.** Estas medidas no se crearon todavía. Antes de usarlas en un visual, se
-> deben crear en `_Medidas`, con carpeta y formato, y comprobar que el resultado tenga sentido (por ejemplo,
-> comparando contra una tarjeta existente).
+> ⚠️ Solo las medidas de la tabla siguiente están pendientes. Las cinco medidas añadidas durante el desarrollo figuran en
+> `_Medidas.tmdl` y se utilizan en las páginas implementadas.
 
 | Medida | Carpeta | Formato | DAX |
 |---|---|---|---|
-| `Precio Promedio` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Totales], [Unidades Vendidas] )` |
-| `% Participación` | 01 Ventas | Porcentaje | `DIVIDE ( [Ventas Totales], CALCULATE ( [Ventas Totales], ALLSELECTED () ) )` |
-| `Países Activos` | 03 Operacion | Entero | `COUNTROWS ( FILTER ( VALUES ( DimSalesTerritory[SalesTerritoryCountry] ), [Ventas Totales] > 0 ) )` |
-| `Ticket Internet` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Internet], DISTINCTCOUNT ( FactInternetSales[SalesOrderNumber] ) )` |
-| `Ticket Revendedores` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Revendedores], DISTINCTCOUNT ( FactResellerSales[SalesOrderNumber] ) )` |
-| `Ventas por Cliente` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Internet], [Clientes] )` |
-| `Ventas por Revendedor` | 03 Operacion | Moneda | `DIVIDE ( [Ventas Revendedores], [Revendedores Activos] )` |
 | `Descuentos` | 02 Rentabilidad | Moneda | `SUM ( FactInternetSales[DiscountAmount] ) + SUM ( FactResellerSales[DiscountAmount] )` |
 | `% Margen Internet` | 02 Rentabilidad | Porcentaje | `DIVIDE ( [Ventas Internet] - SUM ( FactInternetSales[TotalProductCost] ), [Ventas Internet] )` |
-| `Ingreso Anual Promedio` | 03 Operacion | Moneda | `AVERAGE ( DimCustomer[YearlyIncome] )` |
+
+El modelo de trabajo contiene 34 medidas (29 originales y 5 incorporadas durante el desarrollo). Medidas añadidas disponibles:
+`Precio Promedio` (`DIVIDE ( [Ventas Totales], [Unidades Vendidas] )`),
+`Órdenes Revendedores` (`DISTINCTCOUNT ( FactResellerSales[SalesOrderNumber] )`),
+`Ticket Revendedores` (`DIVIDE ( [Ventas Revendedores], [Órdenes Revendedores] )`),
+`Ventas por Revendedor` (`DIVIDE ( [Ventas Revendedores], [Revendedores Activos] )`) y `% Margen Revendedores`
+(`DIVIDE ( [Ventas Revendedores] - SUM ( FactResellerSales[TotalProductCost] ), [Ventas Revendedores] )`).
+En TMDL, las cuatro primeras tienen formato moneda salvo Órdenes Revendedores, que es entero; `% Margen Revendedores` es porcentaje.
 
 Reglas para cualquier medida nueva:
 1. Se crea en `_Medidas`, nunca en otra tabla.
