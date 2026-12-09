@@ -7,7 +7,7 @@ SELECT
     SUM(CASE WHEN SalesTerritoryKey IS NULL THEN 1 ELSE 0 END) AS NullTerritory
 FROM AdventureWorks_Datamarts.dbo.FactInternetSales;
 
---Coherencia de fechas
+--Coherencia de fechas entre las bases de datos
 SELECT COUNT(*) AS FilasInconsistentes
 FROM AdventureWorks_Datamarts.dbo.FactInternetSales
 WHERE OrderQuantity <= 0
