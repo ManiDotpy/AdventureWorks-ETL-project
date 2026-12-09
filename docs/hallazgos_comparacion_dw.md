@@ -35,7 +35,7 @@ Este documento resume las diferencias encontradas entre `AdventureWorks_Datamart
 | DimProductSubcategory | 37 | 37 | 0 | ✅ Igual |
 | DimProduct | 606 | 606 | 0 | ✅ Igual (SCD Tipo 2, sección 8) |
 | DimEmployee | 296 | 296 | 0 | ✅ Igual (SCD Tipo 2 + `ParentEmployeeKey`, secciones 8 y 13) |
-| DimSalesTerritory | 11 | 11 | 0 | ✅ Igual (incluye fila `"NA"`, sección 9) |
+| DimSalesTerritory | 10 | 11 | -1 | ✅ Justificada: sin fila sintética `"NA"` (sección 9) |
 | DimGeography | 655 | 655 | 0 | ✅ Igual (filtrada a clientes y revendedores, sección 10) |
 | DimDate | 1.461 | 3.652 | -2.191 | ✅ Justificada por rango OLTP 2022–2025 (sección 3) |
 
@@ -169,7 +169,7 @@ En el OLTP, el impuesto (`TaxAmt`) y el flete (`Freight`) se registran **por ord
 
 El DW oficial incluye una fila adicional (`SalesTerritoryKey = 11`, `SalesTerritoryAlternateKey = 0`, `SalesTerritoryRegion = 'NA'`) como registro convencional de territorio desconocido.
 
-**Resolución aplicada en el ETL actual:** se agregó dicha fila convencional en `build_shared_dimensions()` ([ETL/transform/shared_dims.py](../ETL/transform/shared_dims.py)) para empatar las 11 filas del DW oficial.
+**Decisión:** el ETL mantiene únicamente los **10 territorios reales del OLTP** porque ninguna venta ni entidad los necesita y evita introducir filas sintéticas inexistentes en la fuente.
 
 ---
 

@@ -5,7 +5,7 @@ Esta guía reúne las preguntas más probables (conceptuales, de código, de dis
 > [!TIP]
 > **Cifras clave para tener claras en la cabeza:**
 > * **13 tablas totales en destino:** 11 dimensiones (8 compartidas + 3 exclusivas) y 2 tablas de hechos.
-> * **Empate exacto con Microsoft:** **11 de las 13 tablas tienen `0` filas de diferencia** frente a `AdventureWorksDW2025` (incluyendo `DimProduct = 606`, `DimEmployee = 296`, `DimGeography = 655`, `DimSalesTerritory = 11`, `DimCustomer = 18,484`, `DimReseller = 701` y `FactInternetSales = 60,398`).
+> * **Empate exacto con Microsoft:** **10 de las 13 tablas tienen `0` filas de diferencia** frente a `AdventureWorksDW2025` (incluyendo `DimProduct = 606`, `DimEmployee = 296`, `DimGeography = 655`, `DimCustomer = 18,484`, `DimReseller = 701` y `FactInternetSales = 60,398`; `DimSalesTerritory` mantiene los `10` territorios reales del OLTP sin la fila sintética `'NA'`).
 > * **Granularidad:** 1 fila por línea de producto dentro de un pedido (`SalesOrderNumber` + `SalesOrderLineNumber`).
 > * **Volumen exacto migrado:** `60,398` líneas (*Internet Sales*) + `60,919` líneas (*Reseller Sales*) = **`121,317` líneas** (100% de `Sales.SalesOrderDetail`, **0 pérdidas y 0 duplicados**).
 > * **Ventas totales:** **\$29,358,677.22** (*Internet*) + **\$80,487,704.20** (*Reseller*) = **\$109,846,381.42**.
@@ -165,7 +165,7 @@ flowchart LR
   * Nuestros datamarts suman `60,398 + 60,919 = 121,317` líneas (**diferencia = 0**), `0` llaves primarias duplicadas, `31,465` pedidos únicos exactos y **\$109,846,381.42** (**diferencia = \$0.00**).
 
 ### 23. Si comparamos su base con `AdventureWorksDW2025`, ¿por qué `FactResellerSales` tiene 60,919 filas en su ETL y 60,855 en el DW oficial?
-* **Respuesta:** Como documentamos en [docs/hallazgos_comparacion_dw.md](hallazgos_comparacion_dw.md) y verificamos con la sección 5 de [sql/compare_with_dw.sql](../sql/compare_with_dw.sql), en el DW oficial de Microsoft **200 de las 606 versiones de `DimProduct` tienen un bug con `EndDate < StartDate`**. Por ese defecto, Microsoft descarta 64 líneas reales (23 órdenes, principalmente del vendedor `288`). Nuestro ETL construye la historia limpia desde el OLTP y conserva el 100% de las ventas reales. *(En las demás 11 tablas —incluyendo `FactInternetSales` con 60,398 filas, \$29,358,677.22 en ventas y \$17,277,793.58 en costo— coincidimos al 100% y al centavo con el DW oficial).*
+* **Respuesta:** Como documentamos en [docs/hallazgos_comparacion_dw.md](hallazgos_comparacion_dw.md) y verificamos con la sección 5 de [sql/compare_with_dw.sql](../sql/compare_with_dw.sql), en el DW oficial de Microsoft **200 de las 606 versiones de `DimProduct` tienen un bug con `EndDate < StartDate`**. Por ese defecto, Microsoft descarta 64 líneas reales (23 órdenes, principalmente del vendedor `288`). Nuestro ETL construye la historia limpia desde el OLTP y conserva el 100% de las ventas reales. *(En las demás 10 tablas —incluyendo `FactInternetSales` con 60,398 filas, \$29,358,677.22 en ventas y \$17,277,793.58 en costo— coincidimos al 100% y al centavo con el DW oficial).*
 
 ### 24. *(Ejercicio típico en vivo)* "Abra SSMS y muéstreme las ventas de un trimestre o de una ciudad específica"
 > [!IMPORTANT]

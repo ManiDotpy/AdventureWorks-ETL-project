@@ -144,7 +144,7 @@ El proyecto implementa **una sola herramienta ETL modular** (`main.py`) que cons
    * **`shared_dims.py` (`build_shared_dimensions`):** genera las **8 dimensiones conformadas** compartidas por ambos datamarts:
      * `DimDate`: calendario completo (1.461 días, 2022–2025) con `DateKey` (`YYYYMMDD`), atributos calendario y fiscales en inglés y español.
      * `DimProduct` → `DimProductSubcategory` → `DimProductCategory`: jerarquía Copo de Nieve del catálogo de productos. **`DimProduct` implementa SCD Tipo 2** (606 versiones históricas combinando `ProductCostHistory` y `ProductListPriceHistory` con cruce temporal *Point-in-Time* según `OrderDate`).
-     * `DimGeography` → `DimSalesTerritory`: 655 ubicaciones únicas filtradas a clientes y revendedores, enlazadas a los 11 territorios comerciales (incluyendo la fila convencional `'NA'` del DW oficial).
+     * `DimGeography` → `DimSalesTerritory`: 655 ubicaciones únicas filtradas a clientes y revendedores, enlazadas a los 10 territorios comerciales del OLTP.
      * `DimPromotion` (16 ofertas) y `DimCurrency` (105 monedas).
    * **`internet_sales.py` (`build_internet_sales_datamart`):** filtra `OnlineOrderFlag = 1`, construye **`DimCustomer`** (18.484 clientes con 12 atributos demográficos parseados del XML `Person.Person.Demographics`, enlazado a `DimGeography`) y **`FactInternetSales`**.
    * **`reseller_sales.py` (`build_reseller_sales_datamart`):** filtra `OnlineOrderFlag = 0`, construye **`DimReseller`** (701 tiendas con atributos del XML `Sales.Store.Demographics` —incluyendo `BusinessType`, `NumberEmployees`, `AnnualSales`, `AnnualRevenue`, `YearOpened`— más `FirstOrderYear` y `LastOrderYear`), **`DimEmployee` con SCD Tipo 2 y jerarquía recursiva `ParentEmployeeKey`** (296 versiones a partir de `EmployeeDepartmentHistory` + `Department` + `OrganizationNode`) y **`FactResellerSales`**.
@@ -230,7 +230,7 @@ Al finalizar cada corrida debes ver en consola el detalle `[EXTRACT]`, `[TRANSFO
 | Tabla | Filas esperadas | Validación de negocio |
 | :--- | ---: | :--- |
 | `DimDate` | 1,461 | 4 años completos (`2022`–`2025`) |
-| `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / **11** | Dimensiones conformadas (`DimSalesTerritory` incluye fila `'NA'`) |
+| `DimCurrency` / `DimPromotion` / `DimSalesTerritory` | 105 / 16 / 10 | Dimensiones conformadas |
 | `DimProductCategory` / `DimProductSubcategory` / `DimProduct` | 4 / 37 / **606** | Jerarquía Copo de Nieve (`DimProduct` con **SCD Tipo 2**) |
 | `DimGeography` | **655** | Ubicaciones únicas de clientes y revendedores (0 diferencia vs. DW oficial) |
 | `DimCustomer` | 18,484 | Clientes de Internet Sales con 12 atributos demográficos (XML) |

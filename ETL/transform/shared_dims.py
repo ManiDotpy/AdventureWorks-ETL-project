@@ -127,14 +127,14 @@ def build_shared_dimensions(
         }
     )
 
-    # 4. DimSalesTerritory (incluye fila convencional 'NA' del DW oficial de Microsoft)
+    # 4. DimSalesTerritory
     territories = pd.merge(
         raw_data["territories"],
         raw_data["country_regions"].rename(columns={"Name": "CountryName"}),
         on="CountryRegionCode",
         how="left",
     ).sort_values("TerritoryID")
-    dim_territory = pd.DataFrame(
+    shared["DimSalesTerritory"] = pd.DataFrame(
         {
             "SalesTerritoryKey": territories["TerritoryID"].astype("int64"),
             "SalesTerritoryAlternateKey": territories["TerritoryID"].astype("int64"),
@@ -145,21 +145,6 @@ def build_shared_dimensions(
             "SalesTerritoryGroup": territories["Group"],
         }
     )
-    if 0 not in set(dim_territory["SalesTerritoryAlternateKey"]):
-        na_key = int(dim_territory["SalesTerritoryKey"].max()) + 1
-        na_row = pd.DataFrame(
-            [
-                {
-                    "SalesTerritoryKey": na_key,
-                    "SalesTerritoryAlternateKey": 0,
-                    "SalesTerritoryRegion": "NA",
-                    "SalesTerritoryCountry": "NA",
-                    "SalesTerritoryGroup": "NA",
-                }
-            ]
-        )
-        dim_territory = pd.concat([dim_territory, na_row], ignore_index=True)
-    shared["DimSalesTerritory"] = dim_territory
 
     # 5. DimProductCategory (Copo de Nieve - Nivel 1)
     categories = raw_data["categories"].sort_values("ProductCategoryID").copy()
