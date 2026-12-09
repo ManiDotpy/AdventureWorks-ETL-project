@@ -205,7 +205,7 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 | Dispersión | Eje X `Ventas Totales`, eje Y `% Margen Bruto`, detalle `EnglishProductSubcategoryName` |
 | Matriz | Categoría / Subcategoría × `CalendarYear` · `Ventas Totales` con formato condicional |
 
-### Página 3 — Mercados
+### Página 3 — Mercados ✅
 *¿Dónde vendemos?*
 
 | Visual | Contenido |
@@ -225,7 +225,7 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 | Por tipo de negocio | `BusinessType` · `Ventas Revendedores` |
 | Top vendedores | `DimEmployee[FirstName]` + `LastName` · `Ventas Revendedores` |
 
-### Página 5 — Clientes (Internet)
+### Página 5 — Clientes (Internet) ✅
 *¿Quiénes compran por Internet?* (Exclusiva de `FactInternetSales` + `DimCustomer`, color `#7B2FF7`).
 
 | Visual | Contenido |
@@ -245,7 +245,7 @@ valores `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto`. Para quien nece
 
 ## 5. Detalles que lo hacen épico
 
-1. **Navegador de páginas:** Insertar → Botones → Navegador → *Navegador de páginas*. Ponelo en el banner, a la derecha.
+1. **Navegador de páginas ✅:** ya configurado en el banner superior con todas las pestañas.
 2. **Sincronizar filtros:** Vista → *Sincronizar segmentaciones* → tildar todas las páginas.
 3. **Botón "Limpiar filtros":** Insertar → Botones → *Borrar todas las segmentaciones*.
 4. **Formato condicional:** en matrices y tablas, *Formato condicional → Barras de datos* sobre `Ventas Totales`, y *Color de fondo* en `% Margen Bruto` (verde alto / rosa bajo).
