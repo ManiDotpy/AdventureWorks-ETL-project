@@ -1,7 +1,8 @@
 # Guía del dashboard de ventas (Power BI)
 
 Guía paso a paso para construir el reporte sobre el data mart AdventureWorks.
-Todas las medidas DAX de esta guía fueron probadas contra el modelo de `visualization.pbix`.
+Las expresiones y configuraciones descritas deben contrastarse con el modelo abierto cuando se realicen cambios;
+la presencia de un visual en PBIR no confirma su funcionamiento ni su validación visual en Power BI Desktop.
 
 Para la estructura detallada de cada página y el uso de IA con el MCP, ver [`GUIA_PAGINAS.md`](GUIA_PAGINAS.md).
 
@@ -98,6 +99,16 @@ Margen Bruto = [Ventas Totales] - [Costo Total]
 % Margen Bruto = DIVIDE ( [Margen Bruto], [Ventas Totales] )
 ```
 
+Medida incorporada para el canal de revendedores:
+```DAX
+% Margen Revendedores =
+DIVIDE (
+    [Ventas Revendedores] - SUM ( FactResellerSales[TotalProductCost] ),
+    [Ventas Revendedores]
+)
+```
+Formato: porcentaje. Calcula el margen bruto porcentual de las ventas de revendedores.
+
 ### 📁 03 Operación
 ```DAX
 Órdenes =
@@ -117,6 +128,11 @@ Clientes = DISTINCTCOUNT ( FactInternetSales[CustomerKey] )
 ```DAX
 Revendedores Activos = DISTINCTCOUNT ( FactResellerSales[ResellerKey] )
 ```
+Medidas incorporadas: `Precio Promedio = DIVIDE ( [Ventas Totales], [Unidades Vendidas] )`,
+`Órdenes Revendedores = DISTINCTCOUNT ( FactResellerSales[SalesOrderNumber] )`,
+`Ticket Revendedores = DIVIDE ( [Ventas Revendedores], [Órdenes Revendedores] )` y
+`Ventas por Revendedor = DIVIDE ( [Ventas Revendedores], [Revendedores Activos] )`.
+Las tres medidas monetarias tienen formato moneda; `Órdenes Revendedores`, entero.
 
 ### 📁 04 Tiempo (requiere el paso 1.2)
 ```DAX
@@ -177,7 +193,8 @@ Para comparar años usá la tendencia mensual, o aclaralo en una nota en el repo
 
 ## 4. Páginas
 
-Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** (sincronizada) + **navegador de páginas**.
+Las páginas comparten **banner**, **filtros** y **navegador**. En el PBIR de trabajo, Año y Producto tienen grupos
+sincronizados; la sincronización de Región y País requiere comprobación en Desktop.
 
 ### Página 1 — Resumen
 *¿Cómo vamos en general?*
@@ -199,11 +216,14 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 
 | Visual | Contenido |
 |---|---|
-| Tarjetas | `Unidades Vendidas`, `% Margen Bruto`, `Ticket Promedio` |
-| Árbol jerárquico (Treemap) | `EnglishProductCategoryName` → `EnglishProductSubcategoryName` · `Ventas Totales` |
-| Barras (Top 10) | `EnglishProductName` · `Ventas Totales` · Filtro *N superior* = 10 |
-| Dispersión | Eje X `Ventas Totales`, eje Y `% Margen Bruto`, detalle `EnglishProductSubcategoryName` |
-| Matriz | Categoría / Subcategoría × `CalendarYear` · `Ventas Totales` con formato condicional |
+| KPI (4) | `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto`, `Precio Promedio` |
+| Columnas agrupadas | Categoría · `Ventas Totales`; tooltips `% Margen Bruto` y `Unidades Vendidas`. El eje PBIR no incluye subcategoría. |
+| Barras (Top 10) | `DimProduct[EnglishProductName]` · `Ventas Totales` · Top 10 por ventas |
+| Dispersión | X `Ventas Totales`, Y `% Margen Bruto`, detalle subcategoría, tamaño `Unidades Vendidas` |
+| Matriz | Categoría / Subcategoría × `CalendarYear` · `Ventas Totales`, `% Margen Bruto`; margen con formato condicional |
+
+La columna agrupada reemplaza al Treemap por decisión de diseño. Productos fue revisada visualmente en Desktop;
+revisar los filtros heredados. No se verificaron barras de datos en la matriz ni se documentaron líneas promedio.
 
 ### Página 3 — Mercados ✅
 *¿Dónde vendemos?*
@@ -219,11 +239,15 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 
 | Visual | Contenido |
 |---|---|
-| Tarjetas | `Ventas Internet`, `Ventas Revendedores`, `Clientes`, `Revendedores Activos` |
-| Columnas agrupadas | `CalendarYear` · ambos canales |
-| Top 10 revendedores | `ResellerName` · `Ventas Revendedores` |
-| Por tipo de negocio | `BusinessType` · `Ventas Revendedores` |
-| Top vendedores | `DimEmployee[FirstName]` + `LastName` · `Ventas Revendedores` |
+| KPI (8) | Internet: `Ventas Internet`, `Ticket Internet`, `Clientes`, `Ventas por Cliente`; Revendedores: `Ventas Revendedores`, `Ticket Revendedores`, `Revendedores Activos`, `Ventas por Revendedor` |
+| Área apilada 100 % | Año / mes · `Ventas Internet` y `Ventas Revendedores` |
+| Barras | `DimReseller[BusinessType]` · `Ventas Revendedores` |
+| Top 10 empleados | `DimEmployee[FirstName]`, `LastName` · `Ventas Revendedores` |
+| Tabla Top 15 revendedores | `ResellerName`, `BusinessType`, `Ventas Revendedores`, `Órdenes Revendedores`, `% Margen Revendedores` |
+
+Incluye segmentadores de `BusinessType` y `EnglishPromotionType`. Quedan pendientes de comprobar en Desktop las interacciones
+de BusinessType/Empleado con Internet, el efecto de Promoción sobre ambos canales y filtros heredados detectados en los visuales
+de BusinessType y empleados. El área 100 % muestra participación, no importes; anotar que los datos de 2022 y 2025 son parciales.
 
 ### Página 5 — Clientes (Internet) ✅
 *¿Quiénes compran por Internet?* (Exclusiva de `FactInternetSales` + `DimCustomer`, color `#7B2FF7`).
@@ -238,19 +262,21 @@ Todas las páginas comparten: **banner** (grupo copiado) + **barra de filtros** 
 | Matriz | `EnglishOccupation` → `EnglishEducation` × `Gender` · `Clientes`, `Ventas Internet`, `Ticket Internet` |
 
 ### Página 6 — Detalle
-Una **matriz** grande: filas Categoría → Subcategoría → Producto, columnas `CalendarYear`,
-valores `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto`. Para quien necesita los números exactos.
+Matriz de filas Categoría → Subcategoría → Producto, columnas `CalendarYear` y valores `Ventas Totales`, `Unidades Vendidas`
+y `% Margen Bruto`. El período incluye el campo `Trimestre` en el segmentador existente. PBIR configura subtotales y formato
+condicional del margen; barras de datos, total general, legibilidad y drillthrough requieren validación en Desktop. La definición
+revisada no declara campos de drillthrough.
 
 ---
 
 ## 5. Detalles que lo hacen épico
 
 1. **Navegador de páginas ✅:** ya configurado en el banner superior con todas las pestañas.
-2. **Sincronizar filtros:** Vista → *Sincronizar segmentaciones* → tildar todas las páginas.
+2. **Sincronizar filtros:** revisar en Vista → *Sincronizar segmentaciones*. La sincronización de Región y País está pendiente de validación.
 3. **Botón "Limpiar filtros":** Insertar → Botones → *Borrar todas las segmentaciones*.
-4. **Formato condicional:** en matrices y tablas, *Formato condicional → Barras de datos* sobre `Ventas Totales`, y *Color de fondo* en `% Margen Bruto` (verde alto / rosa bajo).
+4. **Formato condicional:** usar barras de datos en `Ventas Totales` y color de fondo en `% Margen Bruto` solo donde esté configurado y comprobado; la matriz de Detalle aún requiere revisión visual.
 5. **Información sobre herramientas (tooltip):** crear una página chica (Configuración del lienzo → *Información sobre herramientas*) con 3 tarjetas, y asignarla a los gráficos. Al pasar el mouse muestra el detalle.
-6. **Obtener detalles (drillthrough):** en la página Productos, arrastrar `EnglishProductCategoryName` a *Obtener detalles*. Desde cualquier gráfico, clic derecho en una categoría → te lleva filtrado.
+6. **Obtener detalles (drillthrough):** la página Detalle no declara campos de drillthrough en PBIR. Configurarlo y probarlo en Desktop antes de documentarlo como disponible.
 7. **Títulos dinámicos:** con la medida `Título Ventas`, el título cambia según el año elegido.
 8. **Consistencia:** mismo tamaño de tarjetas, mismas márgenes (16 px), máximo 2 colores fuertes por gráfico.
 
@@ -265,5 +291,5 @@ valores `Ventas Totales`, `Unidades Vendidas`, `% Margen Bruto`. Para quien nece
 - [ ] 1.5 Claves ocultas, meses ordenados, años sin resumir
 - [ ] 2 Tabla `_Medidas` creada
 - [ ] 3 Medidas creadas con formato y carpeta
-- [ ] 4 Páginas: Resumen · Productos · Mercados · Canales · Detalle
+- [x] 4 Páginas presentes en el PBIP: Resumen · Productos · Mercados · Canales · Clientes · Detalle (tres implementadas; validación visual pendiente donde se indica)
 - [ ] 5 Navegador, filtros sincronizados, formato condicional, tooltips
