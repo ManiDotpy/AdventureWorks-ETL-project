@@ -151,6 +151,9 @@ Todas tienen formato aplicado. Las de la carpeta *Auxiliares* están ocultas y n
 | 02 Rentabilidad | `Costo Total` | Costo de producto de ambos canales |
 | | `Margen Bruto` | Ventas − costo |
 | | `% Margen Bruto` | Margen sobre ventas |
+| | `% Margen Internet` | Margen sobre ventas, solo canal Internet |
+| | `% Margen Revendedores` | Margen sobre ventas, solo canal revendedores |
+| | `Descuentos` | Monto descontado por promociones (ambos canales) |
 | 03 Operacion | `Órdenes` | Pedidos distintos (ambos canales) |
 | | `Ticket Promedio` | Ventas ÷ órdenes |
 | | `Ticket Internet` | Ventas Internet ÷ órdenes distintas de Internet |
@@ -270,6 +273,7 @@ revendedores vende a **empresas** (pocas órdenes grandes). Esta página explica
 - ¿Cómo cambia el ticket promedio entre canales?
 - ¿Qué tipos de revendedor y qué vendedores generan más ventas?
 - ¿Qué peso tienen los descuentos y promociones?
+- ¿Por qué el canal de revendedores casi no deja margen? (ver *Análisis del margen por canal*)
 
 **Filtros:** los 4 generales + **Tipo de revendedor** (`DimReseller[BusinessType]`) + **Tipo de promoción**
 (`DimPromotion[EnglishPromotionType]`).
@@ -307,6 +311,55 @@ DIVIDE (
 )
 ```
 Calcula el margen bruto porcentual del canal de revendedores; su formato es porcentaje. No hay visual de descuentos.
+
+#### Análisis del margen por canal
+
+El margen total del negocio (11.4 %) oculta que los dos canales se comportan de forma opuesta. Cifras obtenidas
+del datamart tras la recarga con SCD Tipo 2 (costo histórico del producto a la fecha de cada venta):
+
+| Canal | Ventas | Margen bruto | % Margen |
+|---|---|---|---|
+| Internet | $29.4M (27 %) | $12.1M | **41.1 %** |
+| Revendedores | $80.5M (73 %) | $0.5M | **0.6 %** |
+
+Margen de revendedores por año: 2022 **4.0 %**, 2023 **1.4 %**, 2024 **−0.8 %**, 2025 **−0.2 %** (año parcial).
+Internet se mantiene estable entre 40 % y 42 % todos los años.
+
+**Por qué revendedores casi no deja margen (tres causas, de mayor a menor peso):**
+
+1. **El precio mayorista es casi igual al costo.** Internet cobra el 100 % del precio de lista y su costo equivale al
+   58.9 % de la venta. A los revendedores se les cobra en promedio el **58.9 % del precio de lista**, por lo que el costo
+   representa el **99.4 %** de lo vendido. Es una decisión del canal: Adventure Works gana volumen y presencia en tiendas,
+   y el margen queda en manos del revendedor.
+2. **Las bicicletas, que son la mayor parte del canal, se venden bajo costo.**
+
+   | Categoría (revendedores) | Ventas | % Margen |
+   |---|---|---|
+   | Bikes | $66.3M (82 %) | −1.5 % |
+   | Components | $11.8M | 8.8 % |
+   | Clothing | $1.8M | 13.1 % |
+   | Accessories | $0.6M | 34.3 % |
+
+   Las subcategorías con más pérdida son **Touring Bikes (−11.8 %)** y **Road Bikes (−4.0 %)**.
+3. **Las promociones vuelven negativo un margen que ya era mínimo.** Las ventas sin descuento ($75.1M) dejan
+   +3.1 %; las ventas con descuento ($5.4M) dejan **−33.7 %**. En 2024 hubo 10 351 líneas vendidas bajo costo que
+   restaron $1.78M, más de lo que aportaron las líneas rentables ($1.51M).
+
+**Conclusión para presentar:** *Internet es el canal de la ganancia; revendedores es el canal del volumen.*
+
+**Visuales recomendados para esta sección:**
+
+| Bloque | Visual | Configuración | Qué muestra |
+|---|---|---|---|
+| KPI | **Dos tarjetas** lado a lado | `% Margen Internet` · `% Margen Revendedores` | El contraste 41 % vs 0.6 % de un vistazo |
+| Tendencia | **Gráfico de líneas** | Eje X: `CalendarYear` · Valores: `% Margen Internet`, `% Margen Revendedores` | Revendedores cae a negativo mientras Internet se mantiene |
+| Explicación | **Árbol de descomposición** (*Decomposition tree*) | Analizar: `% Margen Revendedores` · Explicar por: `EnglishProductCategoryName` → `EnglishProductSubcategoryName` → `DimPromotion[EnglishPromotionType]` | El usuario navega hasta encontrar dónde se pierde el margen |
+| Detalle | **Barras horizontales** | Eje Y: `EnglishProductSubcategoryName` · Eje X: `% Margen Revendedores` · Formato condicional: rosa `#E0479E` si es negativo, verde `#14B8A6` si es positivo | Qué subcategorías venden bajo costo |
+| Cierre | **Cuadro de texto** | Texto fijo con la conclusión anterior | El mensaje que debe llevarse quien lee el reporte |
+
+> ⚠️ Estas cifras corresponden a los datos actuales. Si el ETL cambia (por ejemplo, la lógica de costos), recalcular
+> antes de presentarlas. El árbol de descomposición solo debe usar medidas de revendedores, porque `DimPromotion`
+> y la categoría filtran ambos hechos pero el análisis es del canal de revendedores.
 
 ---
 
@@ -381,15 +434,16 @@ Una página pequeña que aparece al pasar el mouse sobre un gráfico.
 
 ## 6. Medidas sugeridas (por crear)
 
-> ⚠️ Solo las medidas de la tabla siguiente están pendientes. Las cinco medidas añadidas durante el desarrollo figuran en
-> `_Medidas.tmdl` y se utilizan en las páginas implementadas.
+> ✅ No quedan medidas pendientes. `Descuentos` y `% Margen Internet` ya se crearon en `_Medidas`
+> (carpeta 02 Rentabilidad) y se validaron contra el datamart: `% Margen Internet` da 40.2 %, 40.7 %, 41.6 % y 41.4 %
+> para 2022–2025.
 
 | Medida | Carpeta | Formato | DAX |
 |---|---|---|---|
 | `Descuentos` | 02 Rentabilidad | Moneda | `SUM ( FactInternetSales[DiscountAmount] ) + SUM ( FactResellerSales[DiscountAmount] )` |
 | `% Margen Internet` | 02 Rentabilidad | Porcentaje | `DIVIDE ( [Ventas Internet] - SUM ( FactInternetSales[TotalProductCost] ), [Ventas Internet] )` |
 
-El modelo de trabajo contiene 34 medidas (29 originales y 5 incorporadas durante el desarrollo). Medidas añadidas disponibles:
+El modelo de trabajo contiene 36 medidas (29 originales y 7 incorporadas durante el desarrollo). Medidas añadidas disponibles:
 `Precio Promedio` (`DIVIDE ( [Ventas Totales], [Unidades Vendidas] )`),
 `Órdenes Revendedores` (`DISTINCTCOUNT ( FactResellerSales[SalesOrderNumber] )`),
 `Ticket Revendedores` (`DIVIDE ( [Ventas Revendedores], [Órdenes Revendedores] )`),
